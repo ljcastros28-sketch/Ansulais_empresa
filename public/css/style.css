@@ -185,6 +185,22 @@ input:focus, textarea:focus, select:focus {
   gap: 12px;
 }
 
+.venta-inmediata {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  margin-top: 0;
+}
+
+.venta-inmediata input { width: auto; flex-shrink: 0; }
+
 @media (max-width: 560px) {
   .grid-2 { grid-template-columns: 1fr; }
 }

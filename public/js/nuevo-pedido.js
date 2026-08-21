@@ -5,6 +5,10 @@
   const totalPedidoEl = document.getElementById('total-pedido');
   const saldoPendienteEl = document.getElementById('saldo-pendiente');
   const anticipoInput = document.getElementById('anticipo');
+  const ventaInmediataInput = document.getElementById('venta_inmediata');
+  const campoAnticipo = document.getElementById('campo-anticipo');
+  const cajaSaldo = document.getElementById('caja-saldo');
+  const btnGuardar = document.getElementById('btn-guardar-pedido');
 
   function formatoMoneda(valor) {
     return '$' + Math.round(valor || 0).toLocaleString('es-CO');
@@ -27,6 +31,13 @@
 
     const anticipo = parseFloat(anticipoInput.value) || 0;
     saldoPendienteEl.textContent = formatoMoneda(total - anticipo);
+  }
+
+  function actualizarVentaInmediata() {
+    const esInmediata = ventaInmediataInput.checked;
+    campoAnticipo.style.display = esInmediata ? 'none' : '';
+    cajaSaldo.style.display = esInmediata ? 'none' : '';
+    btnGuardar.textContent = esInmediata ? 'Registrar venta' : 'Guardar pedido';
   }
 
   function agregarFila() {
@@ -52,6 +63,8 @@
 
   btnAgregar.addEventListener('click', agregarFila);
   anticipoInput.addEventListener('input', recalcularTotal);
+  ventaInmediataInput.addEventListener('change', actualizarVentaInmediata);
 
   agregarFila();
+  actualizarVentaInmediata();
 })();

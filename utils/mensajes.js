@@ -155,14 +155,21 @@ function mensajeEntregaFinal(pedido, productos) {
   const total = calcularTotalPedido(productos);
   const anticipo = pedido.anticipo || 0;
   const saldo = total - anticipo;
+
+  const lineasPago =
+    saldo > 0
+      ? `Total: ${formatoMoneda(total)}\n` +
+        `Anticipo (${etiquetaMetodoPago(pedido.metodo_pago)}): ${formatoMoneda(anticipo)}\n` +
+        `Pagado contraentrega: ${formatoMoneda(saldo)}\n\n`
+      : `Total pagado (${etiquetaMetodoPago(pedido.metodo_pago)}): ${formatoMoneda(total)}\n\n`;
+
   const asunto = `¡Gracias por tu compra, ${primerNombre(pedido.nombre)}! 💛`;
   const cuerpo =
     `Hola ${primerNombre(pedido.nombre)},\n\n` +
     `Confirmamos la entrega de tu pedido N.° ${pedido.id} el día ${formatoFecha(pedido.fecha_entregado) || formatoFecha(pedido.fecha_entrega_acordada)}.\n\n` +
     `Resumen de tu compra:\n${productos.map((p) => `${p.descripcion} - ${formatoMoneda(calcularTotalProducto(p))}`).join('\n')}\n\n` +
-    `Total: ${formatoMoneda(total)}\n` +
-    `Anticipo (${etiquetaMetodoPago(pedido.metodo_pago)}): ${formatoMoneda(anticipo)}\n` +
-    `Pagado contraentrega: ${formatoMoneda(saldo)}\n\n` +
+    lineasPago +
+    `Recuerda que tu compra cuenta con garantía de 1 año por defectos de fabricación.\n\n` +
     `Esperamos que disfrutes tu nuevo mueble tanto como nosotros disfrutamos fabricarlo. Cualquier cosa que necesites, aquí estamos para ayudarte.\n\n` +
     `Gracias por confiar en Ansulais y ser parte de nuestra historia. Nos encantaría verte en nuestras redes:\n` +
     `Instagram: @ansulais | Facebook: @AnsulaisDecoración | TikTok: @ansulais\n\n` +

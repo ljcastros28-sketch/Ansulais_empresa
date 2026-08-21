@@ -91,8 +91,8 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
     }))
     .filter((p) => p.descripcion && Number.isFinite(p.cantidad) && Number.isFinite(p.costo_unitario));
 
-  const anticipo = parseFloat(req.body.anticipo) || 0;
   const metodoPago = METODOS_PAGO.includes(req.body.metodo_pago) ? req.body.metodo_pago : 'efectivo';
+  const ventaInmediata = req.body.venta_inmediata === '1';
 
   if (!cedula || !nombre || !telefono) {
     return res.render('pedidos/nuevo', {
@@ -108,6 +108,9 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
     });
   }
 
+  const totalPedido = productos.reduce((suma, p) => suma + p.cantidad * p.costo_unitario, 0);
+  const anticipo = ventaInmediata ? totalPedido : parseFloat(req.body.anticipo) || 0;
+
   const info = await db.run(
     `INSERT INTO pedidos (cedula, nombre, direccion, correo, telefono, estado, anticipo, metodo_pago)
      VALUES (?, ?, ?, ?, ?, 'en_fabricacion', ?, ?)`,
@@ -120,6 +123,27 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
       `INSERT INTO productos (pedido_id, descripcion, cantidad, costo_unitario) VALUES (?, ?, ?, ?)`,
       [pedidoId, p.descripcion, p.cantidad, p.costo_unitario]
     );
+  }
+
+  if (ventaInmediata) {
+    // El cliente ya se llevo el pedido: se marca todo como listo/entregado de una vez,
+    // sin pasar por fabricacion, y se envia un solo correo (agradecimiento + recibo).
+    const ahora = new Date().toISOString();
+    await db.run('UPDATE productos SET estado = ?, fecha_finalizado = ? WHERE pedido_id = ?', [
+      'finalizado',
+      ahora,
+      pedidoId,
+    ]);
+    await db.run(
+      `UPDATE pedidos SET estado = 'entregado', archivado = 1, fecha_entregado = ?, fecha_fabricacion_finalizada = ? WHERE id = ?`,
+      [ahora, ahora, pedidoId]
+    );
+
+    const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
+    const msg = mensajes.mensajeEntregaFinal(pedido, productosGuardados);
+    await intentarEnviarCorreo(pedido, msg);
+
+    return res.redirect(`/historial/${pedidoId}`);
   }
 
   const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
