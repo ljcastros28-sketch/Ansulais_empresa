@@ -1,0 +1,30 @@
+<% if (grupoGrafico.length > 0) {
+     const anchoSvg = 800;
+     const altoSvg = 240;
+     const margenInferior = 34;
+     const margenSuperior = 26;
+     const altoBarras = altoSvg - margenInferior - margenSuperior;
+     const n = grupoGrafico.length;
+     const anchoBanda = anchoSvg / n;
+     const anchoBarra = Math.min(24, anchoBanda * 0.55);
+     const maxTotal = Math.max(1, ...grupoGrafico.map((g) => g.total));
+     const yBase = altoSvg - margenInferior;
+%>
+  <div class="grafico-ventas-wrap">
+    <svg viewBox="0 0 <%= anchoSvg %> <%= altoSvg %>" class="grafico-ventas" role="img" aria-label="Comparacion de ventas por periodo" preserveAspectRatio="none">
+      <line x1="0" y1="<%= yBase %>" x2="<%= anchoSvg %>" y2="<%= yBase %>" class="grafico-eje" />
+      <% grupoGrafico.forEach(function (g, i) {
+           const alturaBarra = maxTotal > 0 ? (g.total / maxTotal) * altoBarras : 0;
+           const x = i * anchoBanda + (anchoBanda - anchoBarra) / 2;
+           const y = yBase - alturaBarra;
+      %>
+        <g class="grafico-barra-grupo" tabindex="0" data-etiqueta="<%= g.etiqueta %>" data-valor="<%= mensajes.formatoMoneda(g.total) %>" aria-label="<%= g.etiqueta %>: <%= mensajes.formatoMoneda(g.total) %>">
+          <rect x="<%= x.toFixed(1) %>" y="<%= y.toFixed(1) %>" width="<%= anchoBarra.toFixed(1) %>" height="<%= Math.max(alturaBarra, 1).toFixed(1) %>" rx="4" class="grafico-barra" />
+          <text x="<%= (x + anchoBarra / 2).toFixed(1) %>" y="<%= Math.max(y - 8, 12).toFixed(1) %>" class="grafico-valor" text-anchor="middle"><%= mensajes.formatoMonedaCompacta(g.total) %></text>
+          <text x="<%= (x + anchoBarra / 2).toFixed(1) %>" y="<%= (yBase + 18).toFixed(1) %>" class="grafico-etiqueta" text-anchor="middle"><%= g.etiquetaCorta %></text>
+        </g>
+      <% }); %>
+    </svg>
+    <div class="grafico-tooltip" id="grafico-tooltip"></div>
+  </div>
+<% } %>

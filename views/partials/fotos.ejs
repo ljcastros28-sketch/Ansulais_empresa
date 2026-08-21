@@ -1,0 +1,46 @@
+<section class="bloque-entrega">
+  <h2>Fotos</h2>
+
+  <button type="button" id="btn-abrir-fotos" class="foto-tile" aria-label="Ver y agregar fotos">
+    <% if (fotos.length > 0) { %>
+      <img src="/pedidos/<%= pedido.id %>/fotos/<%= fotos[0].id %>/archivo" alt="">
+      <span class="foto-tile-badge"><%= fotos.length %></span>
+    <% } else { %>
+      <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span>Fotos</span>
+    <% } %>
+  </button>
+</section>
+
+<div class="fotos-overlay <%= mostrarFotos ? 'abierto' : '' %>" id="fotos-overlay"></div>
+
+<div class="fotos-modal <%= mostrarFotos ? 'abierto' : '' %>" id="fotos-modal">
+  <div class="fotos-modal-header">
+    <h2>Fotos</h2>
+    <button type="button" class="notas-cerrar" id="btn-cerrar-fotos" aria-label="Cerrar">✕</button>
+  </div>
+
+  <div class="fotos-grid">
+    <form action="/pedidos/<%= pedido.id %>/fotos" method="POST" enctype="multipart/form-data">
+      <label class="foto-agregar-tile">
+        <input type="file" name="fotos" accept="image/*" multiple capture="environment" onchange="this.form.submit()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </label>
+    </form>
+
+    <% fotos.forEach(function(foto) { %>
+      <div class="foto-item">
+        <a href="/pedidos/<%= pedido.id %>/fotos/<%= foto.id %>/archivo" target="_blank" rel="noopener">
+          <img src="/pedidos/<%= pedido.id %>/fotos/<%= foto.id %>/archivo" alt="" loading="lazy">
+        </a>
+        <form action="/pedidos/<%= pedido.id %>/fotos/<%= foto.id %>/eliminar" method="POST" onsubmit="return confirm('¿Eliminar esta foto?');">
+          <button type="submit" class="btn-quitar" title="Eliminar foto">✕</button>
+        </form>
+      </div>
+    <% }); %>
+  </div>
+
+  <% if (fotos.length === 0) { %>
+    <p class="vacio">Todavia no hay fotos. Usa el cuadro de arriba para agregar.</p>
+  <% } %>
+</div>

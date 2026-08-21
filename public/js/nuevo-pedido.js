@@ -1,0 +1,57 @@
+(function () {
+  const lista = document.getElementById('lista-productos');
+  const plantilla = document.getElementById('plantilla-producto');
+  const btnAgregar = document.getElementById('btn-agregar-producto');
+  const totalPedidoEl = document.getElementById('total-pedido');
+  const saldoPendienteEl = document.getElementById('saldo-pendiente');
+  const anticipoInput = document.getElementById('anticipo');
+
+  function formatoMoneda(valor) {
+    return '$' + Math.round(valor || 0).toLocaleString('es-CO');
+  }
+
+  function recalcularFila(fila) {
+    const cantidad = parseFloat(fila.querySelector('[name="cantidad"]').value) || 0;
+    const costo = parseFloat(fila.querySelector('[name="costo"]').value) || 0;
+    fila.querySelector('.subtotal').textContent = formatoMoneda(cantidad * costo);
+  }
+
+  function recalcularTotal() {
+    let total = 0;
+    lista.querySelectorAll('.fila-producto').forEach((fila) => {
+      const cantidad = parseFloat(fila.querySelector('[name="cantidad"]').value) || 0;
+      const costo = parseFloat(fila.querySelector('[name="costo"]').value) || 0;
+      total += cantidad * costo;
+    });
+    totalPedidoEl.textContent = formatoMoneda(total);
+
+    const anticipo = parseFloat(anticipoInput.value) || 0;
+    saldoPendienteEl.textContent = formatoMoneda(total - anticipo);
+  }
+
+  function agregarFila() {
+    const nodo = plantilla.content.cloneNode(true);
+    const fila = nodo.querySelector('.fila-producto');
+    lista.appendChild(fila);
+    recalcularFila(fila);
+  }
+
+  lista.addEventListener('input', (e) => {
+    const fila = e.target.closest('.fila-producto');
+    if (!fila) return;
+    recalcularFila(fila);
+    recalcularTotal();
+  });
+
+  lista.addEventListener('click', (e) => {
+    const btnQuitar = e.target.closest('.btn-quitar');
+    if (!btnQuitar) return;
+    btnQuitar.closest('.fila-producto').remove();
+    recalcularTotal();
+  });
+
+  btnAgregar.addEventListener('click', agregarFila);
+  anticipoInput.addEventListener('input', recalcularTotal);
+
+  agregarFila();
+})();

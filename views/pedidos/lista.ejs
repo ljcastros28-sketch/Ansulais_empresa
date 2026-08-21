@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <% var titulo = 'Pedidos' %>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main class="contenedor">
+    <div class="encabezado-pagina">
+      <h1>Pedidos activos</h1>
+      <a href="/pedidos/nuevo" class="btn btn-primary">+ Nuevo pedido</a>
+    </div>
+
+    <% if (pedidos.length === 0) { %>
+      <p class="vacio">No hay pedidos activos todavia.</p>
+    <% } else { %>
+      <div class="lista-tarjetas">
+        <% pedidos.forEach(function(p) { %>
+          <a href="/pedidos/<%= p.id %>" class="tarjeta">
+            <div class="tarjeta-top">
+              <strong><%= p.nombre %></strong>
+              <span class="badge badge-estado-<%= mensajes.claveEstadoPedido(p) %>"><%= mensajes.etiquetaEstadoPedido(p) %></span>
+            </div>
+            <div class="tarjeta-info">
+              <span>C.C. <%= p.cedula %> · <%= p.finalizados %>/<%= p.totalProductos %> productos finalizados</span>
+            </div>
+            <div class="tarjeta-bottom">
+              <span class="total"><%= '$' + Math.round(p.total).toLocaleString('es-CO') %></span>
+              <span class="fecha"><%= p.fecha_creacion.slice(0,10) %></span>
+            </div>
+          </a>
+        <% }); %>
+      </div>
+    <% } %>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>

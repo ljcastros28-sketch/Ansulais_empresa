@@ -1,0 +1,20 @@
+<header class="topbar">
+  <a href="/pedidos" class="marca">Ansulais <span>· Pedidos</span></a>
+  <% if (autenticado) { %>
+  <% const ruta = rutaActual || '';
+     const enNuevo = ruta === '/pedidos/nuevo';
+     const enPedidos = ruta.startsWith('/pedidos') && !enNuevo;
+     const enHistorial = ruta.startsWith('/historial');
+     const enVentas = ruta.startsWith('/ventas');
+  %>
+  <nav class="nav-centro">
+    <a href="/pedidos/nuevo" class="nav-item <%= enNuevo ? 'activo' : '' %>">Nuevo pedido</a>
+    <a href="/pedidos" class="nav-item <%= enPedidos ? 'activo' : '' %>">Pedidos</a>
+    <a href="/historial" class="nav-item <%= enHistorial ? 'activo' : '' %>">Historial</a>
+    <a href="/ventas" class="nav-item <%= enVentas ? 'activo' : '' %>">Ventas</a>
+  </nav>
+  <form action="/logout" method="POST" class="nav-logout">
+    <button type="submit" class="link-btn">Salir</button>
+  </form>
+  <% } %>
+</header>

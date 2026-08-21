@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <% var titulo = pedido.nombre %>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main class="contenedor-detalle">
+    <a href="/historial" class="volver">&larr; Historial</a>
+
+    <div class="detalle-layout">
+    <div class="detalle-principal">
+
+    <h1><%= pedido.nombre %></h1>
+    <span class="badge badge-ok">Entregado el <%= (pedido.fecha_entregado || '').slice(0,10) %></span>
+
+    <section class="tarjeta-info-cliente">
+      <p><strong>Cedula:</strong> <%= pedido.cedula %></p>
+      <p><strong>Direccion:</strong> <%= pedido.direccion || '—' %></p>
+      <p><strong>Correo:</strong> <%= pedido.correo || '—' %></p>
+      <p><strong>Telefono:</strong> <%= pedido.telefono %></p>
+      <p><strong>Fecha de entrega acordada:</strong> <%= mensajes.formatoFecha(pedido.fecha_entrega_acordada) || '—' %></p>
+      <p><strong>Metodo de pago:</strong> <%= mensajes.etiquetaMetodoPago(pedido.metodo_pago) %></p>
+      <p><strong>Anticipo:</strong> <%= mensajes.formatoMoneda(pedido.anticipo) %></p>
+      <p><strong>Pagado contraentrega:</strong> <%= mensajes.formatoMoneda(total - pedido.anticipo) %></p>
+    </section>
+
+    <h2>Productos</h2>
+    <div class="lista-productos-detalle">
+      <% productos.forEach(function(producto) { %>
+        <div class="producto-item">
+          <div class="producto-item-top">
+            <div>
+              <strong><%= producto.descripcion %></strong>
+              <span class="producto-meta">x<%= producto.cantidad %> · <%= mensajes.formatoMoneda(producto.cantidad * producto.costo_unitario) %></span>
+            </div>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+
+    <div class="total-box">
+      <span>Total del pedido</span>
+      <strong><%= mensajes.formatoMoneda(total) %></strong>
+    </div>
+
+    <% const msgFinal = mensajes.mensajeEntregaFinal(pedido, productos); %>
+    <section class="bloque-entrega">
+      <h2>Mensaje de agradecimiento + recibo</h2>
+      <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msgFinal.asunto %></p>
+      <textarea readonly class="mensaje-texto mensaje-texto-grande" id="msg-final"><%= msgFinal.cuerpo %></textarea>
+      <div class="acciones-mensaje">
+        <button type="button" class="btn btn-secundario btn-pequeno" data-copiar="msg-final">Copiar texto</button>
+        <% if (pedido.correo) { %>
+          <a class="btn btn-secundario btn-pequeno" href="mailto:<%= pedido.correo %>?subject=<%= encodeURIComponent(msgFinal.asunto) %>&body=<%= encodeURIComponent(msgFinal.cuerpo) %>">Abrir correo</a>
+        <% } %>
+        <a class="btn btn-whatsapp btn-pequeno" href="<%= buildWhatsAppLink(pedido.telefono, msgFinal.cuerpo) %>" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+      </div>
+    </section>
+
+    <%- include('../partials/fotos') %>
+
+    <section class="zona-peligro">
+      <h2>Zona de peligro</h2>
+      <p>Elimina este pedido de forma permanente (datos, fotos y notas). Esta accion no se puede deshacer.</p>
+      <form action="/pedidos/<%= pedido.id %>/eliminar" method="POST" onsubmit="return confirm('¿Eliminar este pedido para siempre? Se perderan sus datos, fotos y notas. Esta accion no se puede deshacer.');">
+        <button type="submit" class="btn btn-peligro">Eliminar pedido</button>
+      </form>
+    </section>
+
+    </div>
+
+    <%- include('../partials/notas') %>
+    </div>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>

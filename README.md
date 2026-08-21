@@ -1,0 +1,110 @@
+# Ansulais · Sistema interno de pedidos
+
+Panel interno (no publico) para gestionar pedidos: registrar clientes y productos, dar
+seguimiento a fabricacion, coordinar entregas, archivar el historial y ver estadisticas
+de ventas. Es un proyecto separado de la pagina publica del catalogo.
+
+## Servicios que usa
+
+Todo corre en planes gratuitos, pensado para 2 usuarios:
+
+- **Turso** — base de datos (SQLite en la nube)
+- **Cloudinary** — almacenamiento de fotos
+- **Brevo** — envio de correos automaticos (requiere un dominio propio autenticado; ver
+  abajo)
+- **Render** (o cualquier hosting de Node) — donde corre la app
+
+## Requisitos
+
+- Node.js 22.5 o superior
+- Cuentas creadas en Turso, Cloudinary y Brevo, con sus credenciales a mano
+
+## Instalacion
+
+```bash
+cd ansulais-pedidos
+npm install
+cp .env.example .env
+```
+
+Completa `.env` con las credenciales de cada servicio (ver comentarios dentro del
+archivo). Nunca subas `.env` a git — ya esta en `.gitignore`.
+
+## Configurar la clave de acceso
+
+La clave compartida nunca se guarda en texto plano ni en el codigo fuente: se guarda
+como hash dentro de `.env`.
+
+```bash
+npm run set-password -- "la-clave-que-quieran-usar"
+```
+
+Pueden volver a correr este comando cuando quieran cambiar la clave.
+
+## Arrancar el sistema
+
+```bash
+npm start
+```
+
+Por defecto queda disponible en `http://localhost:3000`.
+
+## Como funciona
+
+- **Nuevo pedido**: cedula, nombre, direccion, correo, telefono, metodo de pago,
+  anticipo y productos (descripcion, cantidad, costo). El total y el saldo pendiente se
+  calculan solos.
+- **Pedidos**: lista de pedidos activos. Al entrar a uno se ve cada producto con su
+  estado (En fabricacion / Finalizado), notas internas, y una galeria de fotos.
+- El sistema envia automaticamente por correo: confirmacion al crear el pedido, aviso
+  por cada producto finalizado, aviso cuando el pedido completo esta listo, y el recibo
+  final al marcarlo como entregado. El recordatorio de un dia antes de la entrega se
+  envia manualmente con un boton (no hay forma de programarlo a una fecha futura).
+- **Marcar como entregado**: mueve el pedido de "Pedidos" a "Historial" (no se borra,
+  queda archivado).
+- **Ventas**: totales por semana, mes o año, con un grafico comparativo.
+- **WhatsApp**: los mensajes que se envian manualmente incluyen un boton `wa.me/...`
+  con el texto ya listo (no usa la API oficial de WhatsApp).
+- **Eliminar pedido**: borra un pedido de forma permanente (incluyendo sus fotos en
+  Cloudinary) desde la "Zona de peligro" en su detalle.
+
+## Correo (Brevo)
+
+`utils/email.js` envia por la API HTTP de Brevo (`BREVO_API_KEY` en `.env`). Para que
+funcione, el remitente (`EMAIL_FROM`) debe estar:
+
+1. Agregado y verificado como "Sender" en Brevo.
+2. Con su dominio autenticado (registros DKIM/DMARC en el DNS del dominio) — un correo
+   `@gmail.com` o similar **no puede autenticarse** y Brevo rechazara el envio. Se
+   necesita un dominio propio.
+
+Si el correo no esta configurado o falla, el sistema no se rompe: siempre se puede ver
+el texto en pantalla para copiar y enviar a mano, ademas del boton de WhatsApp.
+
+## Fotos (Cloudinary)
+
+`utils/almacenFotos.js` sube cada foto directo a Cloudinary (no se guardan en el disco
+del servidor, ya que en la mayoria de hostings gratuitos el disco no es persistente).
+
+## Base de datos (Turso)
+
+`db/database.js` se conecta a una base de datos Turso (SQLite en la nube) usando
+`TURSO_DATABASE_URL` y `TURSO_AUTH_TOKEN`. El esquema y las migraciones se crean solos
+al arrancar el servidor.
+
+## Estructura
+
+```
+server.js              arranque del servidor
+db/database.js         conexion y esquema (Turso)
+middleware/auth.js      proteccion de rutas por sesion
+routes/                 auth, pedidos, historial, ventas
+utils/mensajes.js       generacion de los textos (avisos, recordatorio, recibo)
+utils/whatsapp.js       construccion del link wa.me
+utils/email.js          envio de correo via Brevo
+utils/almacenFotos.js   subida/borrado de fotos en Cloudinary
+utils/ventas.js         agrupacion de ventas por periodo
+views/                  paginas EJS
+public/                 CSS y JS del navegador
+scripts/migrar-a-turso.js  migracion unica desde un SQLite local viejo (si aplica)
+```

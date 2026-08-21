@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <% var titulo = 'Acceso' %>
+  <%- include('partials/head') %>
+</head>
+<body class="pantalla-login">
+  <main class="login-box">
+    <h1>Ansulais</h1>
+    <p class="subtitulo">Sistema interno de pedidos</p>
+
+    <form action="/login" method="POST" class="form">
+      <label for="clave">Clave de acceso</label>
+      <input type="password" id="clave" name="clave" autofocus required>
+      <% if (error) { %>
+        <p class="error"><%= error %></p>
+      <% } %>
+      <button type="submit" class="btn btn-primary btn-full">Entrar</button>
+    </form>
+  </main>
+</body>
+</html>

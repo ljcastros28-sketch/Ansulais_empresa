@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <% var titulo = 'Historial' %>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main class="contenedor">
+    <h1>Historial de pedidos entregados</h1>
+
+    <% if (pedidos.length === 0) { %>
+      <p class="vacio">Todavia no hay pedidos entregados.</p>
+    <% } else { %>
+      <div class="lista-tarjetas">
+        <% pedidos.forEach(function(p) { %>
+          <a href="/historial/<%= p.id %>" class="tarjeta">
+            <div class="tarjeta-top">
+              <strong><%= p.nombre %></strong>
+              <span class="badge badge-ok">Entregado</span>
+            </div>
+            <div class="tarjeta-info">
+              <span>C.C. <%= p.cedula %></span>
+            </div>
+            <div class="tarjeta-bottom">
+              <span class="total"><%= '$' + Math.round(p.total).toLocaleString('es-CO') %></span>
+              <span class="fecha"><%= (p.fecha_entregado || '').slice(0,10) %></span>
+            </div>
+          </a>
+        <% }); %>
+      </div>
+    <% } %>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>

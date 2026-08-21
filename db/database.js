@@ -1,0 +1,96 @@
+const { createClient } = require('@libsql/client');
+
+const client = createClient({
+  url: process.env.TURSO_DATABASE_URL,
+  authToken: process.env.TURSO_AUTH_TOKEN,
+});
+
+async function query(sql, params = []) {
+  const resultado = await client.execute({ sql, args: params });
+  return resultado.rows;
+}
+
+async function queryOne(sql, params = []) {
+  const filas = await query(sql, params);
+  return filas[0];
+}
+
+async function run(sql, params = []) {
+  const resultado = await client.execute({ sql, args: params });
+  return { lastInsertRowid: Number(resultado.lastInsertRowid), changes: resultado.rowsAffected };
+}
+
+async function columnaExiste(tabla, columna) {
+  const columnas = await query(`PRAGMA table_info(${tabla})`);
+  return columnas.some((c) => c.name === columna);
+}
+
+async function crearEsquema() {
+  await client.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS pedidos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cedula TEXT NOT NULL,
+      nombre TEXT NOT NULL,
+      direccion TEXT,
+      correo TEXT,
+      telefono TEXT NOT NULL,
+      fecha_creacion TEXT NOT NULL DEFAULT (datetime('now')),
+      fecha_entrega_acordada TEXT,
+      estado TEXT NOT NULL DEFAULT 'en_fabricacion',
+      fecha_entregado TEXT,
+      archivado INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS productos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+      descripcion TEXT NOT NULL,
+      cantidad INTEGER NOT NULL,
+      costo_unitario REAL NOT NULL,
+      estado TEXT NOT NULL DEFAULT 'en_fabricacion',
+      fecha_finalizado TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_productos_pedido ON productos(pedido_id);
+
+    CREATE TABLE IF NOT EXISTS fotos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+      categoria TEXT NOT NULL,
+      nombre_archivo TEXT NOT NULL,
+      nombre_original TEXT,
+      fecha_subida TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_fotos_pedido ON fotos(pedido_id);
+  `);
+
+  // --- Migraciones ligeras (no destructivas) ---
+  if (!(await columnaExiste('pedidos', 'fecha_fabricacion_finalizada'))) {
+    await client.execute('ALTER TABLE pedidos ADD COLUMN fecha_fabricacion_finalizada TEXT');
+  }
+  if (!(await columnaExiste('pedidos', 'correo_confirmacion_enviado'))) {
+    await client.execute('ALTER TABLE pedidos ADD COLUMN correo_confirmacion_enviado INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!(await columnaExiste('pedidos', 'fecha_recordatorio_enviado'))) {
+    await client.execute('ALTER TABLE pedidos ADD COLUMN fecha_recordatorio_enviado TEXT');
+  }
+  if (!(await columnaExiste('pedidos', 'notas'))) {
+    await client.execute('ALTER TABLE pedidos ADD COLUMN notas TEXT');
+  }
+  if (!(await columnaExiste('pedidos', 'anticipo'))) {
+    await client.execute('ALTER TABLE pedidos ADD COLUMN anticipo REAL NOT NULL DEFAULT 0');
+  }
+  if (!(await columnaExiste('pedidos', 'metodo_pago'))) {
+    await client.execute("ALTER TABLE pedidos ADD COLUMN metodo_pago TEXT NOT NULL DEFAULT 'efectivo'");
+  }
+  if (!(await columnaExiste('fotos', 'url'))) {
+    await client.execute('ALTER TABLE fotos ADD COLUMN url TEXT');
+  }
+
+  await client.execute(
+    `UPDATE pedidos SET estado = 'en_fabricacion' WHERE estado IN ('activo', 'cerca_finalizacion', 'fabricacion_finalizada')`
+  );
+}
+
+module.exports = { query, queryOne, run, crearEsquema, client };

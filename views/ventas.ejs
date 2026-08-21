@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <% var titulo = 'Ventas' %>
+  <%- include('partials/head') %>
+</head>
+<body>
+  <%- include('partials/header') %>
+
+  <main class="contenedor">
+    <h1>Ventas</h1>
+
+    <div class="total-box">
+      <span>Total vendido (historico)</span>
+      <strong><%= mensajes.formatoMoneda(totalGeneral) %></strong>
+    </div>
+    <p class="tarjeta-info" style="margin-top:-10px;"><%= totalPedidos %> pedido<%= totalPedidos === 1 ? '' : 's' %> en total</p>
+
+    <div class="filtro-periodo">
+      <a href="/ventas?periodo=semanal" class="nav-item <%= periodo === 'semanal' ? 'activo' : '' %>">Semanal</a>
+      <a href="/ventas?periodo=mensual" class="nav-item <%= periodo === 'mensual' ? 'activo' : '' %>">Mensual</a>
+      <a href="/ventas?periodo=anual" class="nav-item <%= periodo === 'anual' ? 'activo' : '' %>">Anual</a>
+    </div>
+
+    <% if (grupos.length === 0) { %>
+      <p class="vacio">Todavia no hay pedidos registrados.</p>
+    <% } else { %>
+      <h2>Comparacion</h2>
+      <%- include('partials/grafico-ventas') %>
+
+      <div class="lista-tarjetas">
+        <% grupos.forEach(function(g) { %>
+          <div class="tarjeta">
+            <div class="tarjeta-top">
+              <strong><%= g.etiqueta %></strong>
+              <span class="badge badge-estado-listo"><%= g.cantidad %> pedido<%= g.cantidad === 1 ? '' : 's' %></span>
+            </div>
+            <div class="tarjeta-bottom">
+              <span class="total"><%= mensajes.formatoMoneda(g.total) %></span>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    <% } %>
+  </main>
+
+  <%- include('partials/footer') %>
+</body>
+</html>
