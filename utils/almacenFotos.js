@@ -35,4 +35,11 @@ function urlOptimizada(url) {
   return url.replace('/upload/', '/upload/f_auto,q_auto/');
 }
 
-module.exports = { subirFoto, eliminarFoto, urlMiniatura, urlOptimizada };
+// Para incrustar en el PDF de historial: fuerza JPEG (pdfkit no entiende WebP/AVIF que
+// "f_auto" podria devolver) y limita el ancho sin recortar, para no inflar el archivo.
+function urlParaPdf(url, ancho = 500) {
+  if (!url || !url.includes('/upload/')) return url;
+  return url.replace('/upload/', `/upload/w_${ancho},c_limit,f_jpg,q_auto/`);
+}
+
+module.exports = { subirFoto, eliminarFoto, urlMiniatura, urlOptimizada, urlParaPdf };

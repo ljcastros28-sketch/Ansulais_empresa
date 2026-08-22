@@ -3,6 +3,7 @@ const db = require('../db/database');
 const mensajes = require('../utils/mensajes');
 const asyncHandler = require('../utils/asyncHandler');
 const almacenFotos = require('../utils/almacenFotos');
+const { generarPdfHistorial } = require('../utils/pdfHistorial');
 
 const router = express.Router();
 
@@ -18,6 +19,35 @@ router.get('/historial', asyncHandler(async (req, res) => {
   `);
 
   res.render('historial/lista', { pedidos });
+}));
+
+// IMPORTANTE: esta ruta va antes de "/historial/:id" para que "pdf" no se interprete como un id.
+router.get('/historial/pdf', asyncHandler(async (req, res) => {
+  const mes = req.query.mes;
+  if (!/^\d{4}-\d{2}$/.test(mes || '')) {
+    return res.status(400).send('Falta indicar el mes (formato AAAA-MM).');
+  }
+
+  const pedidosBase = await db.query(
+    `SELECT * FROM pedidos WHERE archivado = 1 AND fecha_entregado LIKE ? ORDER BY fecha_entregado ASC`,
+    [`${mes}%`]
+  );
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="Ansulais-historial-${mes}.pdf"`);
+
+  await generarPdfHistorial({
+    mes,
+    pedidosBase,
+    obtenerDetalle: async (pedidoId) => {
+      const [productos, fotos] = await Promise.all([
+        db.query('SELECT * FROM productos WHERE pedido_id = ? ORDER BY id', [pedidoId]),
+        db.query('SELECT * FROM fotos WHERE pedido_id = ? ORDER BY fecha_subida ASC', [pedidoId]),
+      ]);
+      return { productos, fotos };
+    },
+    salida: res,
+  });
 }));
 
 router.get('/historial/:id', asyncHandler(async (req, res) => {

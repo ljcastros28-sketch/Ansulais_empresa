@@ -26,6 +26,10 @@ async function columnaExiste(tabla, columna) {
 }
 
 async function crearEsquema() {
+  // Sin esto, "ON DELETE CASCADE" no borra productos/fotos al eliminar un pedido:
+  // en SQLite/libSQL las llaves foraneas quedan apagadas por defecto en cada conexion.
+  await client.execute('PRAGMA foreign_keys = ON');
+
   await client.executeMultiple(`
     CREATE TABLE IF NOT EXISTS pedidos (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
