@@ -27,6 +27,10 @@
       <p><strong>Pagado contraentrega:</strong> <%= mensajes.formatoMoneda(total - pedido.anticipo) %></p>
     </section>
 
+    <% if (!pedido.venta_inmediata) { %>
+      <a href="/pedidos/<%= pedido.id %>/tiquete" class="btn btn-secundario" download>Descargar tiquete para el taller</a>
+    <% } %>
+
     <h2>Productos</h2>
     <div class="lista-productos-detalle">
       <% productos.forEach(function(producto) { %>

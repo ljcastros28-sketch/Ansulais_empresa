@@ -7,6 +7,7 @@ const mensajes = require('../utils/mensajes');
 const { enviarCorreo } = require('../utils/email');
 const asyncHandler = require('../utils/asyncHandler');
 const almacenFotos = require('../utils/almacenFotos');
+const { generarTiquetePedidoPng } = require('../utils/ticketPedido');
 
 const router = express.Router();
 
@@ -82,7 +83,7 @@ router.get('/pedidos/nuevo', (req, res) => {
 const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia', 'addi'];
 
 router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
-  const { cedula, nombre, direccion, correo, telefono } = req.body;
+  const { cedula, nombre, direccion, correo, telefono, fecha_entrega_aproximada } = req.body;
   let { descripcion, cantidad, costo } = req.body;
 
   descripcion = [].concat(descripcion || []);
@@ -118,9 +119,19 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
   const anticipo = ventaInmediata ? totalPedido : parseFloat(req.body.anticipo) || 0;
 
   const info = await db.run(
-    `INSERT INTO pedidos (cedula, nombre, direccion, correo, telefono, estado, anticipo, metodo_pago)
-     VALUES (?, ?, ?, ?, ?, 'en_fabricacion', ?, ?)`,
-    [cedula.trim(), nombre.trim(), (direccion || '').trim(), (correo || '').trim(), telefono.trim(), anticipo, metodoPago]
+    `INSERT INTO pedidos (cedula, nombre, direccion, correo, telefono, estado, anticipo, metodo_pago, fecha_entrega_aproximada, venta_inmediata)
+     VALUES (?, ?, ?, ?, ?, 'en_fabricacion', ?, ?, ?, ?)`,
+    [
+      cedula.trim(),
+      nombre.trim(),
+      (direccion || '').trim(),
+      (correo || '').trim(),
+      telefono.trim(),
+      anticipo,
+      metodoPago,
+      ventaInmediata ? null : (fecha_entrega_aproximada || null),
+      ventaInmediata ? 1 : 0,
+    ]
   );
   const pedidoId = info.lastInsertRowid;
 
@@ -189,6 +200,20 @@ router.get('/pedidos/:id', asyncHandler(async (req, res) => {
     enRutaEnviado: req.query.enRutaEnviado === '1',
     enRutaError: req.query.enRutaError || null,
   });
+}));
+
+// ---------- Tiquete de trabajo para el taller (imagen PNG, sin precios) ----------
+router.get('/pedidos/:id/tiquete', asyncHandler(async (req, res) => {
+  const datos = await obtenerPedidoConProductos(req.params.id);
+  if (!datos) return res.status(404).send('Pedido no encontrado');
+  if (datos.pedido.venta_inmediata) {
+    return res.status(400).send('Este pedido fue venta inmediata, no tiene tiquete de taller.');
+  }
+
+  const png = await generarTiquetePedidoPng(datos);
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Content-Disposition', `attachment; filename="Ansulais-pedido-${datos.pedido.id}-tiquete.png"`);
+  res.send(png);
 }));
 
 // ---------- Notas internas (caracteristicas especiales, novedades con el cliente, etc.) ----------

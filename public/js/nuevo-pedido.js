@@ -8,6 +8,7 @@
   const ventaInmediataInput = document.getElementById('venta_inmediata');
   const campoAnticipo = document.getElementById('campo-anticipo');
   const cajaSaldo = document.getElementById('caja-saldo');
+  const campoFechaEntrega = document.getElementById('campo-fecha-entrega');
   const btnGuardar = document.getElementById('btn-guardar-pedido');
 
   function formatoMoneda(valor) {
@@ -37,6 +38,7 @@
     const esInmediata = ventaInmediataInput.checked;
     campoAnticipo.style.display = esInmediata ? 'none' : '';
     cajaSaldo.style.display = esInmediata ? 'none' : '';
+    campoFechaEntrega.style.display = esInmediata ? 'none' : '';
     btnGuardar.textContent = esInmediata ? 'Registrar venta' : 'Guardar pedido';
   }
 

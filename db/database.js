@@ -94,6 +94,12 @@ async function crearEsquema() {
   if (!(await columnaExiste('pedidos', 'fecha_en_ruta'))) {
     await client.execute('ALTER TABLE pedidos ADD COLUMN fecha_en_ruta TEXT');
   }
+  if (!(await columnaExiste('pedidos', 'fecha_entrega_aproximada'))) {
+    await client.execute('ALTER TABLE pedidos ADD COLUMN fecha_entrega_aproximada TEXT');
+  }
+  if (!(await columnaExiste('pedidos', 'venta_inmediata'))) {
+    await client.execute('ALTER TABLE pedidos ADD COLUMN venta_inmediata INTEGER NOT NULL DEFAULT 0');
+  }
 
   await client.execute(
     `UPDATE pedidos SET estado = 'en_fabricacion' WHERE estado IN ('activo', 'cerca_finalizacion', 'fabricacion_finalizada')`

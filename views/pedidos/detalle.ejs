@@ -24,10 +24,17 @@
       <p><strong>Correo:</strong> <%= pedido.correo || '—' %></p>
       <p><strong>Telefono:</strong> <%= pedido.telefono %></p>
       <p><strong>Fecha del pedido:</strong> <%= pedido.fecha_creacion.slice(0,10) %></p>
+      <% if (!pedido.venta_inmediata) { %>
+        <p><strong>Entrega aproximada:</strong> <%= mensajes.formatoFecha(pedido.fecha_entrega_aproximada) || 'Sin definir' %></p>
+      <% } %>
       <p><strong>Metodo de pago:</strong> <%= mensajes.etiquetaMetodoPago(pedido.metodo_pago) %></p>
       <p><strong>Anticipo:</strong> <%= mensajes.formatoMoneda(pedido.anticipo) %></p>
       <p><strong>Saldo pendiente (contraentrega):</strong> <%= mensajes.formatoMoneda(total - pedido.anticipo) %></p>
     </section>
+
+    <% if (!pedido.venta_inmediata) { %>
+      <a href="/pedidos/<%= pedido.id %>/tiquete" class="btn btn-secundario" download>Descargar tiquete para el taller</a>
+    <% } %>
 
     <!-- ---------- Confirmacion de pedido (correo automatico al crear) ---------- -->
     <% const msgConfirmacion = mensajes.mensajeConfirmacionPedido(pedido, productos); %>

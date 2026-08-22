@@ -45,6 +45,11 @@
         </div>
       </div>
 
+      <div id="campo-fecha-entrega">
+        <label for="fecha_entrega_aproximada">Fecha aproximada de entrega (referencial, se ajusta luego)</label>
+        <input type="date" id="fecha_entrega_aproximada" name="fecha_entrega_aproximada" value="<%= valores ? valores.fecha_entrega_aproximada : '' %>">
+      </div>
+
       <h2>Productos</h2>
       <div id="lista-productos"></div>
 
