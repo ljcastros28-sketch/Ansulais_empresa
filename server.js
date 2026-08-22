@@ -23,6 +23,7 @@ if (!process.env.SESSION_SECRET) {
 
 const express = require('express');
 const session = require('express-session');
+const compression = require('compression');
 
 const db = require('./db/database');
 const { requireAuth } = require('./middleware/auth');
@@ -37,8 +38,9 @@ const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
+app.use(compression());
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
 
 app.use(
   session({

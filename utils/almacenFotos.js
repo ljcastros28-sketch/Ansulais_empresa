@@ -21,4 +21,18 @@ function eliminarFoto(publicId) {
   return cloudinary.uploader.destroy(publicId);
 }
 
-module.exports = { subirFoto, eliminarFoto };
+// Inserta una transformacion de Cloudinary en la URL para pedir una version mas liviana
+// (miniatura cuadrada, formato y calidad automaticos). Fundamental en tablet/celular,
+// donde cargar la foto original completa solo para un cuadrito de 90px desperdicia datos.
+function urlMiniatura(url, lado = 200) {
+  if (!url || !url.includes('/upload/')) return url;
+  return url.replace('/upload/', `/upload/w_${lado},h_${lado},c_fill,f_auto,q_auto/`);
+}
+
+// Igual, pero para la vista completa: solo optimiza formato/calidad, sin recortar tamaño.
+function urlOptimizada(url) {
+  if (!url || !url.includes('/upload/')) return url;
+  return url.replace('/upload/', '/upload/f_auto,q_auto/');
+}
+
+module.exports = { subirFoto, eliminarFoto, urlMiniatura, urlOptimizada };

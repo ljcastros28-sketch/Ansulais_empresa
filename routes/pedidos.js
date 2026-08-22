@@ -28,10 +28,15 @@ async function obtenerFotos(pedidoId) {
   return db.query('SELECT * FROM fotos WHERE pedido_id = ? ORDER BY fecha_subida DESC', [pedidoId]);
 }
 
+// El pedido y sus productos/fotos no dependen entre si (todos se piden por el mismo id),
+// asi que se piden en paralelo: con la base de datos en la nube, cada consulta es un
+// viaje de red, y encadenarlas una tras otra suma latencia sin necesidad.
 async function obtenerPedidoConProductos(id) {
-  const pedido = await db.queryOne('SELECT * FROM pedidos WHERE id = ?', [id]);
+  const [pedido, productos] = await Promise.all([
+    db.queryOne('SELECT * FROM pedidos WHERE id = ?', [id]),
+    db.query('SELECT * FROM productos WHERE pedido_id = ? ORDER BY id', [id]),
+  ]);
   if (!pedido) return null;
-  const productos = await db.query('SELECT * FROM productos WHERE pedido_id = ? ORDER BY id', [id]);
   return { pedido, productos };
 }
 
@@ -52,20 +57,21 @@ async function intentarEnviarCorreo(pedido, msg, attachments) {
 
 // ---------- Lista de pedidos activos ----------
 router.get('/pedidos', asyncHandler(async (req, res) => {
-  const pedidos = await db.query('SELECT * FROM pedidos WHERE archivado = 0 ORDER BY fecha_creacion DESC');
+  // Una sola consulta con JOIN en vez de una por pedido (N+1): con la base de datos en
+  // la nube, cada consulta de mas se siente como demora real en la pantalla.
+  const pedidos = await db.query(`
+    SELECT p.*,
+      COALESCE(SUM(pr.cantidad * pr.costo_unitario), 0) AS total,
+      COALESCE(SUM(CASE WHEN pr.estado = 'finalizado' THEN 1 ELSE 0 END), 0) AS finalizados,
+      COUNT(pr.id) AS totalProductos
+    FROM pedidos p
+    LEFT JOIN productos pr ON pr.pedido_id = p.id
+    WHERE p.archivado = 0
+    GROUP BY p.id
+    ORDER BY p.fecha_creacion DESC
+  `);
 
-  const pedidosConDatos = [];
-  for (const pedido of pedidos) {
-    const productos = await db.query('SELECT * FROM productos WHERE pedido_id = ?', [pedido.id]);
-    pedidosConDatos.push({
-      ...pedido,
-      total: mensajes.calcularTotalPedido(productos),
-      finalizados: productos.filter((p) => p.estado === 'finalizado').length,
-      totalProductos: productos.length,
-    });
-  }
-
-  res.render('pedidos/lista', { pedidos: pedidosConDatos, mensajes });
+  res.render('pedidos/lista', { pedidos, mensajes });
 }));
 
 // ---------- Formulario nuevo pedido ----------
@@ -118,26 +124,26 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
   );
   const pedidoId = info.lastInsertRowid;
 
-  for (const p of productos) {
-    await db.run(
-      `INSERT INTO productos (pedido_id, descripcion, cantidad, costo_unitario) VALUES (?, ?, ?, ?)`,
-      [pedidoId, p.descripcion, p.cantidad, p.costo_unitario]
-    );
-  }
+  await Promise.all(
+    productos.map((p) =>
+      db.run(
+        `INSERT INTO productos (pedido_id, descripcion, cantidad, costo_unitario) VALUES (?, ?, ?, ?)`,
+        [pedidoId, p.descripcion, p.cantidad, p.costo_unitario]
+      )
+    )
+  );
 
   if (ventaInmediata) {
     // El cliente ya se llevo el pedido: se marca todo como listo/entregado de una vez,
     // sin pasar por fabricacion, y se envia un solo correo (agradecimiento + recibo).
     const ahora = new Date().toISOString();
-    await db.run('UPDATE productos SET estado = ?, fecha_finalizado = ? WHERE pedido_id = ?', [
-      'finalizado',
-      ahora,
-      pedidoId,
+    await Promise.all([
+      db.run('UPDATE productos SET estado = ?, fecha_finalizado = ? WHERE pedido_id = ?', ['finalizado', ahora, pedidoId]),
+      db.run(
+        `UPDATE pedidos SET estado = 'entregado', archivado = 1, fecha_entregado = ?, fecha_fabricacion_finalizada = ? WHERE id = ?`,
+        [ahora, ahora, pedidoId]
+      ),
     ]);
-    await db.run(
-      `UPDATE pedidos SET estado = 'entregado', archivado = 1, fecha_entregado = ?, fecha_fabricacion_finalizada = ? WHERE id = ?`,
-      [ahora, ahora, pedidoId]
-    );
 
     const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
     const msg = mensajes.mensajeEntregaFinal(pedido, productosGuardados);
@@ -156,7 +162,10 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
 
 // ---------- Detalle de un pedido ----------
 router.get('/pedidos/:id', asyncHandler(async (req, res) => {
-  const datos = await obtenerPedidoConProductos(req.params.id);
+  const [datos, fotos] = await Promise.all([
+    obtenerPedidoConProductos(req.params.id),
+    obtenerFotos(req.params.id),
+  ]);
   if (!datos) return res.status(404).send('Pedido no encontrado');
   if (datos.pedido.archivado) return res.redirect(`/historial/${datos.pedido.id}`);
 
@@ -167,7 +176,8 @@ router.get('/pedidos/:id', asyncHandler(async (req, res) => {
     productos,
     total: mensajes.calcularTotalPedido(productos),
     todosFinalizados: Boolean(pedido.fecha_fabricacion_finalizada),
-    fotos: await obtenerFotos(pedido.id),
+    fotos,
+    almacenFotos,
     mostrarFotos: req.query.mostrarFotos === '1',
     mensajes,
     mostrarConfirmacion: req.query.mostrarConfirmacion === '1',

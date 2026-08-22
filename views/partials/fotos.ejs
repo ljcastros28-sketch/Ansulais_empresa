@@ -1,9 +1,12 @@
+<% function urlChica(foto, lado) { return foto.url ? almacenFotos.urlMiniatura(foto.url, lado) : `/pedidos/${pedido.id}/fotos/${foto.id}/archivo`; }
+   function urlGrande(foto) { return foto.url ? almacenFotos.urlOptimizada(foto.url) : `/pedidos/${pedido.id}/fotos/${foto.id}/archivo`; }
+%>
 <section class="bloque-entrega">
   <h2>Fotos</h2>
 
   <button type="button" id="btn-abrir-fotos" class="foto-tile" aria-label="Ver y agregar fotos">
     <% if (fotos.length > 0) { %>
-      <img src="/pedidos/<%= pedido.id %>/fotos/<%= fotos[0].id %>/archivo" alt="">
+      <img src="<%= urlChica(fotos[0], 90) %>" alt="">
       <span class="foto-tile-badge"><%= fotos.length %></span>
     <% } else { %>
       <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -30,8 +33,8 @@
 
     <% fotos.forEach(function(foto) { %>
       <div class="foto-item">
-        <a href="/pedidos/<%= pedido.id %>/fotos/<%= foto.id %>/archivo" target="_blank" rel="noopener">
-          <img src="/pedidos/<%= pedido.id %>/fotos/<%= foto.id %>/archivo" alt="" loading="lazy">
+        <a href="<%= urlGrande(foto) %>" target="_blank" rel="noopener">
+          <img src="<%= urlChica(foto, 200) %>" alt="" loading="lazy">
         </a>
         <form action="/pedidos/<%= pedido.id %>/fotos/<%= foto.id %>/eliminar" method="POST" onsubmit="return confirm('¿Eliminar esta foto?');">
           <button type="submit" class="btn-quitar" title="Eliminar foto">✕</button>
