@@ -23,6 +23,9 @@
   --listo-bright: #7fb3ea;
   --listo-bg: rgba(45, 90, 140, 0.24);
 
+  --enruta-bright: #e0b45c;
+  --enruta-bg: rgba(158, 118, 30, 0.24);
+
   --radius: 10px;
 }
 
@@ -360,6 +363,7 @@ input:focus, textarea:focus, select:focus {
 
 .badge-estado-en_fabricacion { background: var(--pending-bg); color: var(--pending-bright); }
 .badge-estado-listo { background: var(--listo-bg); color: var(--listo-bright); }
+.badge-estado-en_ruta { background: var(--enruta-bg); color: var(--enruta-bright); }
 .badge-estado-entregado { background: var(--success-bg); color: var(--success-bright); }
 
 /* ---------- Info cliente ---------- */

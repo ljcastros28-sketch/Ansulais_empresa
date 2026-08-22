@@ -87,6 +87,9 @@ async function crearEsquema() {
   if (!(await columnaExiste('fotos', 'url'))) {
     await client.execute('ALTER TABLE fotos ADD COLUMN url TEXT');
   }
+  if (!(await columnaExiste('pedidos', 'fecha_en_ruta'))) {
+    await client.execute('ALTER TABLE pedidos ADD COLUMN fecha_en_ruta TEXT');
+  }
 
   await client.execute(
     `UPDATE pedidos SET estado = 'en_fabricacion' WHERE estado IN ('activo', 'cerca_finalizacion', 'fabricacion_finalizada')`

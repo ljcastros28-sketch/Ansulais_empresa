@@ -186,6 +186,8 @@ router.get('/pedidos/:id', asyncHandler(async (req, res) => {
     mostrarRecordatorio: req.query.mostrarRecordatorio === '1',
     recordatorioEnviado: req.query.recordatorioEnviado === '1',
     recordatorioError: req.query.recordatorioError || null,
+    enRutaEnviado: req.query.enRutaEnviado === '1',
+    enRutaError: req.query.enRutaError || null,
   });
 }));
 
@@ -305,6 +307,34 @@ router.post('/pedidos/:id/recordatorio/enviar', asyncHandler(async (req, res) =>
 
   await db.run('UPDATE pedidos SET fecha_recordatorio_enviado = ? WHERE id = ?', [new Date().toISOString(), req.params.id]);
   res.redirect(`/pedidos/${req.params.id}?recordatorioEnviado=1`);
+}));
+
+// ---------- Marcar "en ruta" y avisar al cliente (un clic, envio real) ----------
+router.post('/pedidos/:id/en-ruta/enviar', asyncHandler(async (req, res) => {
+  const datos = await obtenerPedidoConProductos(req.params.id);
+  if (!datos) return res.status(404).send('Pedido no encontrado');
+  if (!datos.pedido.fecha_entrega_acordada) {
+    return res.status(400).send('Falta fijar la fecha de entrega antes de marcar el pedido en ruta.');
+  }
+  if (!datos.pedido.correo) {
+    return res.redirect(`/pedidos/${req.params.id}?enRutaError=sin_correo`);
+  }
+
+  const msg = mensajes.mensajeEnRuta(datos.pedido);
+  let resultado;
+  try {
+    resultado = await enviarCorreo({ to: datos.pedido.correo, subject: msg.asunto, body: msg.cuerpo });
+  } catch (err) {
+    console.error('No se pudo enviar el aviso de en ruta:', err.message);
+    return res.redirect(`/pedidos/${req.params.id}?enRutaError=envio_fallido`);
+  }
+
+  if (!resultado.enviado) {
+    return res.redirect(`/pedidos/${req.params.id}?enRutaError=no_configurado`);
+  }
+
+  await db.run('UPDATE pedidos SET fecha_en_ruta = ? WHERE id = ?', [new Date().toISOString(), req.params.id]);
+  res.redirect(`/pedidos/${req.params.id}?enRutaEnviado=1`);
 }));
 
 // ---------- Fotos: subir, ver, eliminar ----------

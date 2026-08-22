@@ -65,12 +65,14 @@ function notaCorreoAutomatico(pedido) {
 
 function etiquetaEstadoPedido(pedido) {
   if (pedido.estado === 'entregado') return 'Entregado';
+  if (pedido.fecha_en_ruta) return 'En ruta';
   if (pedido.fecha_fabricacion_finalizada) return 'Listo para entrega';
   return 'En fabricacion';
 }
 
 function claveEstadoPedido(pedido) {
   if (pedido.estado === 'entregado') return 'entregado';
+  if (pedido.fecha_en_ruta) return 'en_ruta';
   if (pedido.fecha_fabricacion_finalizada) return 'listo';
   return 'en_fabricacion';
 }
@@ -150,6 +152,21 @@ function mensajeRecordatorioEntrega(pedido) {
   return { asunto, cuerpo };
 }
 
+// 4.5 Correo cuando el pedido sale despachado hacia el cliente (envio manual)
+function mensajeEnRuta(pedido) {
+  const link = linkContactoTienda(`Hola, tengo una pregunta sobre la entrega de mi pedido N.° ${pedido.id}`);
+  const asunto = '¡Tu pedido va en camino! 🚛';
+  const cuerpo =
+    `Hola ${primerNombre(pedido.nombre)},\n\n` +
+    `¡Buenas noticias! Tu pedido N.° ${pedido.id} ya fue despachado y va en camino hacia:\n` +
+    `${pedido.direccion || 'la dirección registrada'}\n\n` +
+    `Por favor confirma que alguien esté disponible para recibirlo.\n\n` +
+    `Cualquier cosa, contáctanos por WhatsApp${link ? `: ${link}` : '.'}\n\n` +
+    `¡Nos vemos pronto!\nAnsulais · Comodidad para tu hogar` +
+    notaCorreoAutomatico(pedido);
+  return { asunto, cuerpo };
+}
+
 // 5. Correo automatico al marcar el pedido como entregado (recibo + agradecimiento)
 function mensajeEntregaFinal(pedido, productos) {
   const total = calcularTotalPedido(productos);
@@ -191,5 +208,6 @@ module.exports = {
   mensajeProductoFinalizado,
   mensajeTodosFinalizados,
   mensajeRecordatorioEntrega,
+  mensajeEnRuta,
   mensajeEntregaFinal,
 };
