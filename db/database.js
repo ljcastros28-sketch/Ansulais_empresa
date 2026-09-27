@@ -67,6 +67,14 @@ async function crearEsquema() {
     );
 
     CREATE INDEX IF NOT EXISTS idx_fotos_pedido ON fotos(pedido_id);
+
+    CREATE TABLE IF NOT EXISTS sesiones (
+      sid TEXT PRIMARY KEY,
+      datos TEXT NOT NULL,
+      expira INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sesiones_expira ON sesiones(expira);
   `);
 
   // --- Migraciones ligeras (no destructivas) ---

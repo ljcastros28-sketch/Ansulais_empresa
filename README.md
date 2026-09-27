@@ -36,8 +36,11 @@ La clave compartida nunca se guarda en texto plano ni en el codigo fuente: se gu
 como hash dentro de `.env`.
 
 ```bash
-npm run set-password -- "la-clave-que-quieran-usar"
+npm run set-password
 ```
+
+El comando pide la clave (minimo 12 caracteres, con letras y numeros) sin que quede en
+el historial de la terminal.
 
 Pueden volver a correr este comando cuando quieran cambiar la clave.
 
@@ -51,15 +54,21 @@ Por defecto queda disponible en `http://localhost:3000`.
 
 ## Como funciona
 
-- **Nuevo pedido**: cedula, nombre, direccion, correo, telefono, metodo de pago,
-  anticipo y productos (descripcion, cantidad, costo). El total y el saldo pendiente se
-  calculan solos.
+- **Nuevo pedido**: fecha del pedido (hoy por defecto; se puede poner una fecha pasada
+  para registrar pedidos de dias atras), cedula, nombre, direccion, correo, telefono,
+  metodo de pago, anticipo y productos (descripcion, cantidad, costo). El total y el
+  saldo pendiente se calculan solos. La casilla "Enviar correo al cliente" decide si se
+  manda el correo de confirmacion (o el recibo, en ventas inmediatas).
 - **Pedidos**: lista de pedidos activos. Al entrar a uno se ve cada producto con su
   estado (En fabricacion / Finalizado), notas internas, y una galeria de fotos.
-- El sistema envia automaticamente por correo: confirmacion al crear el pedido, aviso
-  por cada producto finalizado, aviso cuando el pedido completo esta listo, y el recibo
-  final al marcarlo como entregado. El recordatorio de un dia antes de la entrega se
-  envia manualmente con un boton (no hay forma de programarlo a una fecha futura).
+- Correos al cliente (solo si tiene correo registrado):
+  1. Confirmacion al crear el pedido (opcional, con la casilla del formulario).
+  2. "Tu pedido esta listo": cuando TODOS los productos quedan finalizados. Avisa que
+     la entrega se coordina por WhatsApp o llamada, sin ir al almacen. No se envia nada
+     por producto individual.
+  3. Recordatorio de entrega: manual, con un boton.
+  4. "En ruta": manual, con un boton.
+  5. Recibo final al marcarlo como entregado (o al registrar una venta inmediata).
 - **Marcar como entregado**: mueve el pedido de "Pedidos" a "Historial" (no se borra,
   queda archivado).
 - **Ventas**: totales por semana, mes o año, con un grafico comparativo.
@@ -67,6 +76,19 @@ Por defecto queda disponible en `http://localhost:3000`.
   con el texto ya listo (no usa la API oficial de WhatsApp).
 - **Eliminar pedido**: borra un pedido de forma permanente (incluyendo sus fotos en
   Cloudinary) desde la "Zona de peligro" en su detalle.
+
+## App en el celular o la tablet
+
+El sistema se puede instalar como app (icono en la pantalla de inicio, pantalla
+completa, menu inferior con iconos). Sigue funcionando sobre el mismo servidor en Render.
+
+- **Android (Chrome)**: abrir la pagina, iniciar sesion y tocar "Instalar app" arriba
+  (o menu ⋮ → "Instalar aplicacion").
+- **iPhone / iPad (Safari)**: boton Compartir → "Agregar a inicio".
+
+Sin internet se pueden consultar las pantallas que ya se abrieron en ese equipo, pero no
+guardar cambios. Al cerrar sesion se borran esas copias. Si cambian los iconos, se
+regeneran con `node scripts/generar-iconos.js`.
 
 ## Correo (Brevo)
 

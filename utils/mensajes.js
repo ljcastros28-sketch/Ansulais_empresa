@@ -104,40 +104,31 @@ function mensajeConfirmacionPedido(pedido, productos) {
     `Total: ${formatoMoneda(total)}\n` +
     `Anticipo recibido (${etiquetaMetodoPago(pedido.metodo_pago)}): ${formatoMoneda(anticipo)}\n` +
     `Saldo pendiente (contraentrega): ${formatoMoneda(saldo)}\n\n` +
-    `Nuestro tiempo estimado de fabricación es de 20 días calendario. Te iremos contando cómo va avanzando tu pedido.\n\n` +
+    `Nuestro tiempo estimado de fabricación es de 20 días calendario. Te avisaremos por este medio cuando todo tu pedido esté listo.\n\n` +
+    `La entrega la coordinamos contigo únicamente por WhatsApp o llamada telefónica, así que no necesitas acercarte al almacén.\n\n` +
     `Cualquier duda, escríbenos por WhatsApp.\n\n` +
     `Gracias por confiar en Ansulais 💛\nComodidad para tu hogar` +
     notaCorreoAutomatico(pedido);
   return { asunto, cuerpo };
 }
 
-// 2. Correo automatico cuando un producto individual pasa a "Finalizado"
-function mensajeProductoFinalizado(pedido, producto) {
-  const asunto = '¡Una parte de tu pedido ya está lista! ✨';
-  const cuerpo =
-    `Hola ${primerNombre(pedido.nombre)},\n\n` +
-    `Te contamos que ${producto.descripcion} de tu pedido N.° ${pedido.id} ya está listo 🎉\n\n` +
-    `Seguimos trabajando en el resto. Te avisamos apenas todo esté completo para coordinar la entrega.\n\n` +
-    `Gracias por tu paciencia y por confiar en Ansulais 💛` +
-    notaCorreoAutomatico(pedido);
-  return { asunto, cuerpo };
-}
-
-// 3. Correo automatico cuando TODOS los productos del pedido quedan finalizados
+// 2. Correo automatico cuando TODOS los productos del pedido quedan finalizados
+// (no se envia nada por producto individual: un solo aviso cuando todo esta listo).
 function mensajeTodosFinalizados(pedido) {
   const link = linkContactoTienda(`Hola, quiero coordinar la entrega de mi pedido N.° ${pedido.id}`);
-  const asunto = '¡Tu pedido está completo! Coordinemos la entrega 🚚';
+  const asunto = '¡Tu pedido está listo! Coordinemos la entrega 🚚';
   const cuerpo =
     `Hola ${primerNombre(pedido.nombre)},\n\n` +
-    `¡Buenas noticias! Todos los productos de tu pedido N.° ${pedido.id} ya están listos.\n\n` +
-    `Para coordinar la fecha y hora de entrega, escríbenos por WhatsApp${link ? `: ${link}` : '.'}\n\n` +
-    `Quedamos atentos para agendar contigo lo antes posible.\n\n` +
+    `¡Buenas noticias! Todos los productos de tu pedido N.° ${pedido.id} ya están listos 🎉\n\n` +
+    `Muy pronto te contactaremos por WhatsApp o por llamada telefónica al número que nos dejaste (${pedido.telefono}) para acordar la fecha y hora de entrega.\n\n` +
+    `La entrega se coordina únicamente por estos dos canales: no necesitas acercarte al almacén, salvo que lo hayamos acordado contigo de otra forma.\n\n` +
+    `Si prefieres adelantarte, puedes escribirnos por WhatsApp${link ? `: ${link}` : '.'}\n\n` +
     `Gracias por confiar en Ansulais 💛` +
     notaCorreoAutomatico(pedido);
   return { asunto, cuerpo };
 }
 
-// 4. Recordatorio para un dia antes de la fecha de entrega acordada (envio manual)
+// 3. Recordatorio para un dia antes de la fecha de entrega acordada (envio manual)
 function mensajeRecordatorioEntrega(pedido) {
   const link = linkContactoTienda(`Hola, tengo un inconveniente para recibir mi pedido N.° ${pedido.id}`);
   const asunto = 'Recordatorio: mañana llega tu pedido 📦';
@@ -152,7 +143,7 @@ function mensajeRecordatorioEntrega(pedido) {
   return { asunto, cuerpo };
 }
 
-// 4.5 Correo cuando el pedido sale despachado hacia el cliente (envio manual)
+// 4. Correo cuando el pedido sale despachado hacia el cliente (envio manual)
 function mensajeEnRuta(pedido) {
   const link = linkContactoTienda(`Hola, tengo una pregunta sobre la entrega de mi pedido N.° ${pedido.id}`);
   const asunto = '¡Tu pedido va en camino! 🚛';
@@ -205,7 +196,6 @@ module.exports = {
   claveEstadoPedido,
   etiquetaMetodoPago,
   mensajeConfirmacionPedido,
-  mensajeProductoFinalizado,
   mensajeTodosFinalizados,
   mensajeRecordatorioEntrega,
   mensajeEnRuta,

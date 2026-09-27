@@ -23,13 +23,14 @@
       <p><strong>Direccion:</strong> <%= pedido.direccion || '—' %></p>
       <p><strong>Correo:</strong> <%= pedido.correo || '—' %></p>
       <p><strong>Telefono:</strong> <%= pedido.telefono %></p>
-      <p><strong>Fecha del pedido:</strong> <%= pedido.fecha_creacion.slice(0,10) %></p>
+      <p><strong>Fecha del pedido:</strong> <%= mensajes.formatoFecha(pedido.fecha_creacion) %></p>
       <% if (!pedido.venta_inmediata) { %>
         <p><strong>Entrega aproximada:</strong> <%= mensajes.formatoFecha(pedido.fecha_entrega_aproximada) || 'Sin definir' %></p>
       <% } %>
       <p><strong>Metodo de pago:</strong> <%= mensajes.etiquetaMetodoPago(pedido.metodo_pago) %></p>
       <p><strong>Anticipo:</strong> <%= mensajes.formatoMoneda(pedido.anticipo) %></p>
       <p><strong>Saldo pendiente (contraentrega):</strong> <%= mensajes.formatoMoneda(total - pedido.anticipo) %></p>
+      <%- include('../partials/contacto-cliente') %>
     </section>
 
     <% if (!pedido.venta_inmediata) { %>
@@ -39,7 +40,7 @@
     <!-- ---------- Confirmacion de pedido (correo automatico al crear) ---------- -->
     <% const msgConfirmacion = mensajes.mensajeConfirmacionPedido(pedido, productos); %>
     <details class="mensaje-generado bloque-entrega" <%= mostrarConfirmacion ? 'open' : '' %>>
-      <summary>Correo de confirmacion enviado al cliente al crear el pedido</summary>
+      <summary><%= pedido.correo_confirmacion_enviado ? 'Correo de confirmacion enviado al cliente al crear el pedido' : 'Correo de confirmacion (no se envio al cliente)' %></summary>
       <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msgConfirmacion.asunto %></p>
       <textarea readonly class="mensaje-texto mensaje-texto-grande"><%= msgConfirmacion.cuerpo %></textarea>
     </details>
@@ -59,6 +60,7 @@
           </div>
 
           <form action="/pedidos/<%= pedido.id %>/productos/<%= producto.id %>/estado" method="POST" class="producto-item-accion">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <% if (producto.estado === 'en_fabricacion') { %>
               <input type="hidden" name="estado" value="finalizado">
               <button type="submit" class="btn btn-primary btn-pequeno">Marcar finalizado</button>
@@ -68,16 +70,6 @@
             <% } %>
           </form>
 
-          <% if (producto.estado === 'finalizado') {
-               const msg = mensajes.mensajeProductoFinalizado(pedido, producto);
-               const abrir = mostrarMensajeProducto === producto.id;
-          %>
-            <details class="mensaje-generado" <%= abrir ? 'open' : '' %>>
-              <summary>Correo automatico enviado al cliente</summary>
-              <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msg.asunto %></p>
-              <textarea readonly class="mensaje-texto"><%= msg.cuerpo %></textarea>
-            </details>
-          <% } %>
         </div>
       <% }); %>
     </div>
@@ -103,6 +95,7 @@
 
         <% if (!pedido.fecha_entrega_acordada) { %>
           <form action="/pedidos/<%= pedido.id %>/fecha-entrega" method="POST" class="form-fecha">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label for="fecha_entrega">Fecha de entrega acordada con el cliente</label>
             <input type="date" id="fecha_entrega" name="fecha_entrega" required>
             <button type="submit" class="btn btn-primary">Guardar fecha</button>
@@ -128,6 +121,7 @@
               <p class="mensaje-asunto">Ultimo envio: <%= mensajes.formatoFecha(pedido.fecha_recordatorio_enviado) %></p>
             <% } %>
             <form action="/pedidos/<%= pedido.id %>/recordatorio/enviar" method="POST" style="margin-top:8px;">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-primary btn-pequeno"><%= pedido.fecha_recordatorio_enviado ? 'Reenviar' : 'Enviar' %></button>
             </form>
           </details>
@@ -149,12 +143,14 @@
               <p class="mensaje-asunto">Ultimo envio: <%= mensajes.formatoFecha(pedido.fecha_en_ruta) %></p>
             <% } %>
             <form action="/pedidos/<%= pedido.id %>/en-ruta/enviar" method="POST" style="margin-top:8px;">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-primary btn-pequeno"><%= pedido.fecha_en_ruta ? 'Reenviar' : 'Enviar' %></button>
             </form>
           </details>
         <% } %>
 
-        <form action="/pedidos/<%= pedido.id %>/entregar" method="POST" onsubmit="return confirm('¿Confirmar que el pedido fue entregado? Se movera al historial.');" style="margin-top:12px;">
+        <form action="/pedidos/<%= pedido.id %>/entregar" method="POST" data-confirmar="¿Confirmar que el pedido fue entregado? Se movera al historial." style="margin-top:12px;">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-exito btn-full">Marcar como entregado</button>
         </form>
       </section>
@@ -165,7 +161,8 @@
     <section class="zona-peligro">
       <h2>Zona de peligro</h2>
       <p>Elimina este pedido de forma permanente (datos, fotos y notas). Esta accion no se puede deshacer.</p>
-      <form action="/pedidos/<%= pedido.id %>/eliminar" method="POST" onsubmit="return confirm('¿Eliminar este pedido para siempre? Se perderan sus datos, fotos y notas. Esta accion no se puede deshacer.');">
+      <form action="/pedidos/<%= pedido.id %>/eliminar" method="POST" data-confirmar="¿Eliminar este pedido para siempre? Se perderan sus datos, fotos y notas. Esta accion no se puede deshacer.">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-peligro">Eliminar pedido</button>
       </form>
     </section>

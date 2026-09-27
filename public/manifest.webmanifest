@@ -1,0 +1,22 @@
+{
+  "name": "Ansulais · Pedidos",
+  "short_name": "Ansulais",
+  "description": "Sistema interno de pedidos de Ansulais",
+  "id": "/pedidos",
+  "start_url": "/pedidos",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "es",
+  "icons": [
+    { "src": "/iconos/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nuevo pedido", "url": "/pedidos/nuevo", "icons": [{ "src": "/iconos/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Historial", "url": "/historial", "icons": [{ "src": "/iconos/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

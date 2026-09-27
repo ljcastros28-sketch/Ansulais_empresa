@@ -1,5 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const { limiteLogin } = require('../middleware/seguridad');
+const asyncHandler = require('../utils/asyncHandler');
 
 const router = express.Router();
 
@@ -10,7 +12,7 @@ router.get('/login', (req, res) => {
   res.render('login', { error: null });
 });
 
-router.post('/login', (req, res) => {
+router.post('/login', limiteLogin, asyncHandler(async (req, res, next) => {
   const { clave } = req.body;
   const hash = process.env.APP_PASSWORD_HASH;
 
@@ -20,16 +22,29 @@ router.post('/login', (req, res) => {
     });
   }
 
-  if (clave && bcrypt.compareSync(clave, hash)) {
-    req.session.autenticado = true;
-    return res.redirect('/pedidos');
+  const correcta = typeof clave === 'string' && clave.length <= 200 && (await bcrypt.compare(clave, hash));
+
+  if (!correcta) {
+    console.warn(`[seguridad] Intento de login fallido desde ${req.ip}`);
+    return res.status(401).render('login', { error: 'Clave incorrecta.' });
   }
 
-  res.render('login', { error: 'Clave incorrecta.' });
-});
+  // Se crea una sesion nueva al entrar (evita "session fixation": que alguien deje
+  // plantada una cookie de sesion antes del login y la reutilice despues).
+  req.session.regenerate((err) => {
+    if (err) return next(err);
+    req.session.autenticado = true;
+    req.session.inicio = Date.now();
+    console.log(`[seguridad] Login correcto desde ${req.ip}`);
+    req.session.save((err2) => (err2 ? next(err2) : res.redirect('/pedidos')));
+  });
+}));
 
 router.post('/logout', (req, res) => {
-  req.session.destroy(() => res.redirect('/login'));
+  req.session.destroy(() => {
+    res.clearCookie('ansulais.sid');
+    res.redirect('/login');
+  });
 });
 
 module.exports = router;

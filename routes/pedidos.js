@@ -2,12 +2,14 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const multer = require('multer');
+const sharp = require('sharp');
 const db = require('../db/database');
 const mensajes = require('../utils/mensajes');
 const { enviarCorreo } = require('../utils/email');
 const asyncHandler = require('../utils/asyncHandler');
 const almacenFotos = require('../utils/almacenFotos');
 const { generarTiquetePedidoPng } = require('../utils/ticketPedido');
+const { verificarCsrf } = require('../middleware/seguridad');
 
 const router = express.Router();
 
@@ -24,6 +26,24 @@ const subirFoto = multer({
     cb(null, true);
   },
 });
+
+// El tipo de archivo que declara el navegador se puede falsificar: se abre la imagen de
+// verdad y solo se aceptan formatos de foto reales.
+const FORMATOS_FOTO = ['jpeg', 'png', 'webp', 'heif', 'avif', 'gif'];
+
+async function esImagenValida(buffer) {
+  try {
+    const { format } = await sharp(buffer).metadata();
+    return FORMATOS_FOTO.includes(format);
+  } catch {
+    return false;
+  }
+}
+
+// Solo el nombre del archivo, sin carpetas: nunca se puede salir de la carpeta uploads/.
+function rutaUploadLocal(nombreArchivo) {
+  return path.join(UPLOADS_DIR, path.basename(String(nombreArchivo)));
+}
 
 async function obtenerFotos(pedidoId) {
   return db.query('SELECT * FROM fotos WHERE pedido_id = ? ORDER BY fecha_subida DESC', [pedidoId]);
@@ -47,13 +67,24 @@ function todosFinalizados(productos) {
 
 // Intenta enviar el correo automatico sin nunca romper el flujo del pedido: mientras no
 // este configurado el correo de empresa, esto solo queda registrado en consola (ver utils/email.js).
+// Devuelve true solo si el correo realmente salio.
 async function intentarEnviarCorreo(pedido, msg, attachments) {
-  if (!pedido.correo) return;
+  if (!pedido.correo) return false;
   try {
-    await enviarCorreo({ to: pedido.correo, subject: msg.asunto, body: msg.cuerpo, attachments });
+    const resultado = await enviarCorreo({ to: pedido.correo, subject: msg.asunto, body: msg.cuerpo, attachments });
+    return Boolean(resultado && resultado.enviado);
   } catch (err) {
     console.error('No se pudo enviar el correo automatico:', err.message);
+    return false;
   }
+}
+
+// Fecha de hoy (AAAA-MM-DD) en la hora de la tienda, no la del servidor (Render usa UTC:
+// despues de las 7 p. m. en Colombia, para el servidor ya seria "manana").
+const ZONA_HORARIA_TIENDA = process.env.ZONA_HORARIA || 'America/Bogota';
+
+function hoyEnTienda() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: ZONA_HORARIA_TIENDA });
 }
 
 // ---------- Lista de pedidos activos ----------
@@ -77,13 +108,32 @@ router.get('/pedidos', asyncHandler(async (req, res) => {
 
 // ---------- Formulario nuevo pedido ----------
 router.get('/pedidos/nuevo', (req, res) => {
-  res.render('pedidos/nuevo', { error: null, valores: null });
+  res.render('pedidos/nuevo', { error: null, valores: null, hoy: hoyEnTienda() });
 });
+
+function renderNuevoConError(res, error, valores) {
+  return res.render('pedidos/nuevo', { error, valores, hoy: hoyEnTienda() });
+}
 
 const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia', 'addi'];
 
+// Convierte lo que venga del formulario a texto limpio y con largo maximo (un campo
+// enviado varias veces llega como arreglo y no debe tumbar la ruta).
+function texto(valor, max = 200) {
+  if (Array.isArray(valor)) valor = valor[0];
+  return typeof valor === 'string' ? valor.trim().slice(0, max) : '';
+}
+
+const FECHA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
+const CORREO_VALIDO = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
+
 router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
-  const { cedula, nombre, direccion, correo, telefono, fecha_entrega_aproximada } = req.body;
+  const cedula = texto(req.body.cedula, 30);
+  const nombre = texto(req.body.nombre, 150);
+  const direccion = texto(req.body.direccion, 300);
+  const correo = texto(req.body.correo, 254);
+  const telefono = texto(req.body.telefono, 30);
+  const fechaAproximada = texto(req.body.fecha_entrega_aproximada, 10);
   let { descripcion, cantidad, costo } = req.body;
 
   descripcion = [].concat(descripcion || []);
@@ -92,45 +142,70 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
 
   const productos = descripcion
     .map((desc, i) => ({
-      descripcion: (desc || '').trim(),
+      descripcion: texto(desc, 500),
       cantidad: parseInt(cantidad[i], 10),
       costo_unitario: parseFloat(costo[i]),
     }))
-    .filter((p) => p.descripcion && Number.isFinite(p.cantidad) && Number.isFinite(p.costo_unitario));
+    .filter(
+      (p) =>
+        p.descripcion &&
+        Number.isInteger(p.cantidad) && p.cantidad > 0 && p.cantidad <= 100000 &&
+        Number.isFinite(p.costo_unitario) && p.costo_unitario >= 0 && p.costo_unitario <= 1e10
+    );
 
   const metodoPago = METODOS_PAGO.includes(req.body.metodo_pago) ? req.body.metodo_pago : 'efectivo';
   const ventaInmediata = req.body.venta_inmediata === '1';
+  const enviarCorreoCliente = req.body.enviar_correo === '1';
+  const hoy = hoyEnTienda();
+  const fechaPedido = texto(req.body.fecha_pedido, 10) || hoy;
 
   if (!cedula || !nombre || !telefono) {
-    return res.render('pedidos/nuevo', {
-      error: 'Cedula, nombre y telefono son obligatorios.',
-      valores: req.body,
-    });
+    return renderNuevoConError(res, 'Cedula, nombre y telefono son obligatorios.', req.body);
+  }
+
+  if (correo && !CORREO_VALIDO.test(correo)) {
+    return renderNuevoConError(res, 'El correo no tiene un formato valido.', req.body);
+  }
+
+  if (!FECHA_VALIDA.test(fechaPedido) || fechaPedido > hoy || fechaPedido < '2015-01-01') {
+    return renderNuevoConError(res, 'La fecha del pedido no es valida (no puede ser una fecha futura).', req.body);
+  }
+
+  if (fechaAproximada && !FECHA_VALIDA.test(fechaAproximada)) {
+    return renderNuevoConError(res, 'La fecha de entrega no es valida.', req.body);
+  }
+
+  if (productos.length > 200) {
+    return renderNuevoConError(res, 'Demasiados productos en un solo pedido.', req.body);
   }
 
   if (productos.length === 0) {
-    return res.render('pedidos/nuevo', {
-      error: 'Agrega al menos un producto valido (descripcion, cantidad y costo).',
-      valores: req.body,
-    });
+    return renderNuevoConError(res, 'Agrega al menos un producto valido (descripcion, cantidad y costo).', req.body);
   }
 
   const totalPedido = productos.reduce((suma, p) => suma + p.cantidad * p.costo_unitario, 0);
-  const anticipo = ventaInmediata ? totalPedido : parseFloat(req.body.anticipo) || 0;
+  const anticipoIngresado = parseFloat(texto(req.body.anticipo, 20)) || 0;
+  const anticipo = ventaInmediata ? totalPedido : Math.min(Math.max(anticipoIngresado, 0), totalPedido);
+
+  // Pedido de hoy: se guarda la hora exacta, como siempre. Pedido de dias atras: se guarda
+  // ese dia a mediodia (asi queda en el dia correcto en listas, ventas y PDF).
+  const esPedidoAtrasado = fechaPedido !== hoy;
+  const fechaCreacion = esPedidoAtrasado ? `${fechaPedido} 12:00:00` : null;
 
   const info = await db.run(
-    `INSERT INTO pedidos (cedula, nombre, direccion, correo, telefono, estado, anticipo, metodo_pago, fecha_entrega_aproximada, venta_inmediata)
-     VALUES (?, ?, ?, ?, ?, 'en_fabricacion', ?, ?, ?, ?)`,
+    `INSERT INTO pedidos (cedula, nombre, direccion, correo, telefono, estado, anticipo, metodo_pago, fecha_entrega_aproximada, venta_inmediata, fecha_creacion)
+     VALUES (?, ?, ?, ?, ?, 'en_fabricacion', ?, ?, ?, ?, COALESCE(?, datetime('now')))`,
     [
-      cedula.trim(),
-      nombre.trim(),
-      (direccion || '').trim(),
-      (correo || '').trim(),
-      telefono.trim(),
+      cedula,
+      nombre,
+      direccion,
+      correo,
+      telefono,
       anticipo,
       metodoPago,
-      ventaInmediata ? null : (fecha_entrega_aproximada || null),
+      ventaInmediata ? null : (fechaAproximada || null),
       ventaInmediata ? 1 : 0,
+      fechaCreacion,
     ]
   );
   const pedidoId = info.lastInsertRowid;
@@ -147,7 +222,8 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
   if (ventaInmediata) {
     // El cliente ya se llevo el pedido: se marca todo como listo/entregado de una vez,
     // sin pasar por fabricacion, y se envia un solo correo (agradecimiento + recibo).
-    const ahora = new Date().toISOString();
+    // Si es una venta de dias atras, tambien se entrego ese dia.
+    const ahora = esPedidoAtrasado ? `${fechaPedido}T12:00:00.000Z` : new Date().toISOString();
     await Promise.all([
       db.run('UPDATE productos SET estado = ?, fecha_finalizado = ? WHERE pedido_id = ?', ['finalizado', ahora, pedidoId]),
       db.run(
@@ -157,16 +233,21 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
     ]);
 
     const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
-    const msg = mensajes.mensajeEntregaFinal(pedido, productosGuardados);
-    await intentarEnviarCorreo(pedido, msg);
+    if (enviarCorreoCliente) {
+      const msg = mensajes.mensajeEntregaFinal(pedido, productosGuardados);
+      await intentarEnviarCorreo(pedido, msg);
+    }
 
     return res.redirect(`/historial/${pedidoId}`);
   }
 
-  const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
-  const msg = mensajes.mensajeConfirmacionPedido(pedido, productosGuardados);
-  await intentarEnviarCorreo(pedido, msg);
-  await db.run('UPDATE pedidos SET correo_confirmacion_enviado = 1 WHERE id = ?', [pedidoId]);
+  if (enviarCorreoCliente) {
+    const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
+    const msg = mensajes.mensajeConfirmacionPedido(pedido, productosGuardados);
+    if (await intentarEnviarCorreo(pedido, msg)) {
+      await db.run('UPDATE pedidos SET correo_confirmacion_enviado = 1 WHERE id = ?', [pedidoId]);
+    }
+  }
 
   res.redirect(`/pedidos/${pedidoId}?mostrarConfirmacion=1`);
 }));
@@ -192,7 +273,6 @@ router.get('/pedidos/:id', asyncHandler(async (req, res) => {
     mostrarFotos: req.query.mostrarFotos === '1',
     mensajes,
     mostrarConfirmacion: req.query.mostrarConfirmacion === '1',
-    mostrarMensajeProducto: req.query.mostrarMensajeProducto ? Number(req.query.mostrarMensajeProducto) : null,
     mostrarTodosFinalizados: req.query.mostrarTodosFinalizados === '1',
     mostrarRecordatorio: req.query.mostrarRecordatorio === '1',
     recordatorioEnviado: req.query.recordatorioEnviado === '1',
@@ -221,7 +301,7 @@ router.post('/pedidos/:id/notas', asyncHandler(async (req, res) => {
   const pedido = await db.queryOne('SELECT id, archivado FROM pedidos WHERE id = ?', [req.params.id]);
   if (!pedido) return res.status(404).send('Pedido no encontrado');
 
-  await db.run('UPDATE pedidos SET notas = ? WHERE id = ?', [req.body.notas || '', req.params.id]);
+  await db.run('UPDATE pedidos SET notas = ? WHERE id = ?', [texto(req.body.notas, 10000), req.params.id]);
   res.redirect(pedido.archivado ? `/historial/${req.params.id}` : `/pedidos/${req.params.id}`);
 }));
 
@@ -235,11 +315,12 @@ router.post('/pedidos/:id/eliminar', asyncHandler(async (req, res) => {
     if (foto.url && foto.nombre_archivo) {
       almacenFotos.eliminarFoto(foto.nombre_archivo).catch((err) => console.error('No se pudo borrar de Cloudinary:', err.message));
     } else if (foto.nombre_archivo) {
-      fs.unlink(path.join(UPLOADS_DIR, foto.nombre_archivo), () => {});
+      fs.unlink(rutaUploadLocal(foto.nombre_archivo), () => {});
     }
   }
 
   await db.run('DELETE FROM pedidos WHERE id = ?', [req.params.id]);
+  console.warn(`[auditoria] Pedido ${req.params.id} eliminado desde ${req.ip}`);
   res.redirect('/pedidos');
 }));
 
@@ -268,10 +349,7 @@ router.post('/pedidos/:id/productos/:productoId/estado', asyncHandler(async (req
   let query = '';
 
   if (estado === 'finalizado') {
-    const msgProducto = mensajes.mensajeProductoFinalizado(datos.pedido, productoActualizado);
-    await intentarEnviarCorreo(datos.pedido, msgProducto);
-    query = `?mostrarMensajeProducto=${req.params.productoId}`;
-
+    // Al cliente no se le escribe por cada producto: solo cuando TODO el pedido esta listo.
     const productosActualizados = await db.query('SELECT * FROM productos WHERE pedido_id = ?', [req.params.id]);
     if (todosFinalizados(productosActualizados) && !datos.pedido.fecha_fabricacion_finalizada) {
       await db.run('UPDATE pedidos SET fecha_fabricacion_finalizada = ? WHERE id = ?', [
@@ -299,8 +377,8 @@ router.post('/pedidos/:id/fecha-entrega', asyncHandler(async (req, res) => {
     return res.status(400).send('Todos los productos deben estar finalizados antes de fijar la fecha de entrega.');
   }
 
-  const { fecha_entrega } = req.body;
-  if (!fecha_entrega) return res.status(400).send('Fecha invalida');
+  const fecha_entrega = texto(req.body.fecha_entrega, 10);
+  if (!FECHA_VALIDA.test(fecha_entrega)) return res.status(400).send('Fecha invalida');
 
   await db.run('UPDATE pedidos SET fecha_entrega_acordada = ? WHERE id = ?', [fecha_entrega, req.params.id]);
   res.redirect(`/pedidos/${req.params.id}?mostrarRecordatorio=1`);
@@ -363,15 +441,22 @@ router.post('/pedidos/:id/en-ruta/enviar', asyncHandler(async (req, res) => {
 }));
 
 // ---------- Fotos: subir, ver, eliminar ----------
-router.post('/pedidos/:id/fotos', subirFoto.array('fotos', 10), asyncHandler(async (req, res) => {
+router.post('/pedidos/:id/fotos', subirFoto.array('fotos', 10), verificarCsrf, asyncHandler(async (req, res) => {
   const pedido = await db.queryOne('SELECT id, archivado FROM pedidos WHERE id = ?', [req.params.id]);
   if (!pedido) return res.status(404).send('Pedido no encontrado');
 
-  for (const file of req.files || []) {
+  const archivos = req.files || [];
+  const validos = await Promise.all(archivos.map((file) => esImagenValida(file.buffer)));
+  if (validos.includes(false)) {
+    console.warn(`[seguridad] Archivo que no es imagen rechazado en pedido ${req.params.id} desde ${req.ip}`);
+    return res.status(400).send('Uno de los archivos no es una imagen valida. No se subio nada.');
+  }
+
+  for (const file of archivos) {
     const resultado = await almacenFotos.subirFoto(file.buffer, req.params.id);
     await db.run(
       `INSERT INTO fotos (pedido_id, categoria, nombre_archivo, nombre_original, url) VALUES (?, 'general', ?, ?, ?)`,
-      [req.params.id, resultado.public_id, file.originalname, resultado.secure_url]
+      [req.params.id, resultado.public_id, texto(file.originalname, 200), resultado.secure_url]
     );
   }
 
@@ -386,7 +471,7 @@ router.get('/pedidos/:id/fotos/:fotoId/archivo', asyncHandler(async (req, res) =
   );
   if (!foto) return res.status(404).send('Foto no encontrada');
   if (foto.url) return res.redirect(foto.url);
-  res.sendFile(path.join(UPLOADS_DIR, foto.nombre_archivo));
+  res.sendFile(rutaUploadLocal(foto.nombre_archivo));
 }));
 
 router.post('/pedidos/:id/fotos/:fotoId/eliminar', asyncHandler(async (req, res) => {
@@ -401,9 +486,10 @@ router.post('/pedidos/:id/fotos/:fotoId/eliminar', asyncHandler(async (req, res)
     if (foto.url && foto.nombre_archivo) {
       await almacenFotos.eliminarFoto(foto.nombre_archivo).catch((err) => console.error('No se pudo borrar de Cloudinary:', err.message));
     } else if (foto.nombre_archivo) {
-      fs.unlink(path.join(UPLOADS_DIR, foto.nombre_archivo), () => {});
+      fs.unlink(rutaUploadLocal(foto.nombre_archivo), () => {});
     }
     await db.run('DELETE FROM fotos WHERE id = ?', [foto.id]);
+    console.warn(`[auditoria] Foto ${foto.id} del pedido ${req.params.id} eliminada desde ${req.ip}`);
   }
 
   const destino = pedido.archivado ? `/historial/${req.params.id}` : `/pedidos/${req.params.id}`;

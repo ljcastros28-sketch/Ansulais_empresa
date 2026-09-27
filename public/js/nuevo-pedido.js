@@ -10,6 +10,9 @@
   const cajaSaldo = document.getElementById('caja-saldo');
   const campoFechaEntrega = document.getElementById('campo-fecha-entrega');
   const btnGuardar = document.getElementById('btn-guardar-pedido');
+  const correoInput = document.getElementById('correo');
+  const campoEnviarCorreo = document.getElementById('campo-enviar-correo');
+  const textoEnviarCorreo = document.getElementById('texto-enviar-correo');
 
   function formatoMoneda(valor) {
     return '$' + Math.round(valor || 0).toLocaleString('es-CO');
@@ -40,6 +43,12 @@
     cajaSaldo.style.display = esInmediata ? 'none' : '';
     campoFechaEntrega.style.display = esInmediata ? 'none' : '';
     btnGuardar.textContent = esInmediata ? 'Registrar venta' : 'Guardar pedido';
+    textoEnviarCorreo.textContent = esInmediata ? '(agradecimiento y recibo de la venta)' : '(confirmacion del pedido)';
+  }
+
+  // La opcion de enviar correo solo tiene sentido si el cliente dejo un correo.
+  function actualizarOpcionCorreo() {
+    campoEnviarCorreo.hidden = !correoInput.value.trim();
   }
 
   function agregarFila() {
@@ -66,7 +75,9 @@
   btnAgregar.addEventListener('click', agregarFila);
   anticipoInput.addEventListener('input', recalcularTotal);
   ventaInmediataInput.addEventListener('change', actualizarVentaInmediata);
+  correoInput.addEventListener('input', actualizarOpcionCorreo);
 
   agregarFila();
   actualizarVentaInmediata();
+  actualizarOpcionCorreo();
 })();

@@ -10,13 +10,16 @@
     <p class="subtitulo">Sistema interno de pedidos</p>
 
     <form action="/login" method="POST" class="form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label for="clave">Clave de acceso</label>
-      <input type="password" id="clave" name="clave" autofocus required>
+      <input type="password" id="clave" name="clave" autocomplete="current-password" maxlength="200" autofocus required>
       <% if (error) { %>
         <p class="error"><%= error %></p>
       <% } %>
       <button type="submit" class="btn btn-primary btn-full">Entrar</button>
     </form>
   </main>
+
+  <%- include('partials/footer') %>
 </body>
 </html>

@@ -31,6 +31,10 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
 body {
   margin: 0;
   background: var(--bg);
@@ -38,7 +42,11 @@ body {
   font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.4;
+  -webkit-tap-highlight-color: transparent;
 }
+
+/* Sin el retraso de doble toque en pantallas tactiles */
+a, button, input, select, textarea, label, summary { touch-action: manipulation; }
 
 h1, h2, h3 {
   font-family: 'Poppins', 'Inter', sans-serif;
@@ -108,7 +116,22 @@ a { color: var(--heading); }
 
 .nav-item.activo { background: #fff; color: #000; border-color: #fff; }
 
-.nav-logout { grid-column: 3; justify-self: end; margin: 0; }
+.topbar-acciones {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.nav-logout { margin: 0; }
+
+.link-btn.btn-instalar {
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 
 .link-btn {
   background: none;
@@ -120,15 +143,98 @@ a { color: var(--heading); }
   padding: 0;
 }
 
-@media (max-width: 700px) {
+/* ---------- Menu inferior (celular y tablet) ---------- */
+.nav-inferior { display: none; }
+
+/* En pantallas tactiles o angostas la app se usa como una app de celular: barra superior
+   fija y compacta, y la navegacion abajo con iconos, al alcance del pulgar. */
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
   .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
     grid-template-columns: 1fr auto;
-    grid-template-areas: "marca salir" "nav nav";
-    row-gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left));
   }
-  .marca { grid-area: marca; }
-  .nav-logout { grid-area: salir; }
-  .nav-centro { grid-area: nav; justify-self: stretch; }
+
+  .nav-centro { display: none; }
+  .topbar-acciones { grid-column: 2; }
+
+  .nav-inferior {
+    display: grid;
+    /* En tablet los iconos no se separan de mas: quedan agrupados al centro */
+    grid-template-columns: repeat(4, minmax(0, 150px));
+    justify-content: center;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 55;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 6px env(safe-area-inset-right) calc(6px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .nav-inferior-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 56px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  .nav-inferior-icono {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 30px;
+    border-radius: 999px;
+    transition: background 0.15s ease;
+  }
+
+  .nav-inferior-item.activo { color: var(--heading); }
+  .nav-inferior-item.activo .nav-inferior-icono { background: rgba(255, 255, 255, 0.16); }
+  .nav-inferior-item:active .nav-inferior-icono { background: rgba(255, 255, 255, 0.24); }
+
+  /* "Nuevo" destacado: es la accion mas frecuente */
+  .nav-inferior-nuevo .nav-inferior-icono { background: var(--wood); color: #000; }
+  .nav-inferior-nuevo.activo .nav-inferior-icono { background: var(--wood-hover); }
+
+  /* En celular la marca se acorta para dejar espacio a "Instalar app" y "Salir" */
+  @media (max-width: 480px) {
+    .marca span { display: none; }
+  }
+
+  /* Que el contenido no quede tapado por el menu inferior */
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+
+  .contenedor, .contenedor-detalle {
+    padding-left: calc(16px + env(safe-area-inset-left));
+    padding-right: calc(16px + env(safe-area-inset-right));
+  }
+}
+
+/* Aviso de sin conexion */
+.aviso-offline {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  background: var(--enruta-bg);
+  color: var(--enruta-bright);
+  border-bottom: 1px solid var(--enruta-bright);
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: center;
+  backdrop-filter: blur(6px);
 }
 
 /* ---------- Botones ---------- */
@@ -202,7 +308,14 @@ input:focus, textarea:focus, select:focus {
   margin-top: 0;
 }
 
-.venta-inmediata input { width: auto; flex-shrink: 0; }
+.venta-inmediata input { flex-shrink: 0; width: 20px; height: 20px; }
+
+.ayuda { color: var(--text-muted); font-size: 0.82rem; margin: 4px 0 0; }
+.ayuda-inline { color: var(--text-muted); font-weight: 400; }
+
+/* Botones de contacto con el cliente (llamar / WhatsApp) */
+.contacto-cliente { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.contacto-cliente .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 
 @media (max-width: 560px) {
   .grid-2 { grid-template-columns: 1fr; }
@@ -376,6 +489,7 @@ input:focus, textarea:focus, select:focus {
 }
 
 .tarjeta-info-cliente p { margin: 4px 0; }
+.tarjeta-info-cliente + .btn { margin-top: 12px; }
 
 /* ---------- Productos (form nuevo pedido) ---------- */
 .fila-producto {
@@ -682,12 +796,17 @@ input:focus, textarea:focus, select:focus {
 
   .detalle-notas.abierto { display: block; }
 
+  .detalle-notas {
+    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
   .notas-cerrar { display: inline-block; }
 
   .fab-notas {
     display: flex;
     position: fixed;
-    bottom: 20px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
     right: 20px;
     width: 54px;
     height: 54px;

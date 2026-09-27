@@ -15,15 +15,22 @@
     <% } %>
 
     <form action="/pedidos/nuevo" method="POST" class="form" id="form-pedido">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="venta-inmediata">
         <input type="checkbox" id="venta_inmediata" name="venta_inmediata" value="1" <%= valores && valores.venta_inmediata ? 'checked' : '' %>>
         Venta inmediata — el cliente se lleva el pedido en el momento
       </label>
 
+      <div>
+        <label for="fecha_pedido">Fecha del pedido</label>
+        <input type="date" id="fecha_pedido" name="fecha_pedido" required max="<%= hoy %>" value="<%= valores && valores.fecha_pedido ? valores.fecha_pedido : hoy %>">
+        <p class="ayuda">Cambiala solo si estas registrando un pedido que se hizo dias atras.</p>
+      </div>
+
       <div class="grid-2">
         <div>
           <label for="cedula">Cedula</label>
-          <input type="text" id="cedula" name="cedula" required value="<%= valores ? valores.cedula : '' %>">
+          <input type="text" id="cedula" name="cedula" inputmode="numeric" autocomplete="off" required value="<%= valores ? valores.cedula : '' %>">
         </div>
         <div>
           <label for="nombre">Nombre completo</label>
@@ -37,11 +44,11 @@
       <div class="grid-2">
         <div>
           <label for="correo">Correo</label>
-          <input type="email" id="correo" name="correo" value="<%= valores ? valores.correo : '' %>">
+          <input type="email" id="correo" name="correo" inputmode="email" autocomplete="off" autocapitalize="off" value="<%= valores ? valores.correo : '' %>">
         </div>
         <div>
           <label for="telefono">Telefono (WhatsApp)</label>
-          <input type="text" id="telefono" name="telefono" required placeholder="Ej: 3001234567" value="<%= valores ? valores.telefono : '' %>">
+          <input type="tel" id="telefono" name="telefono" inputmode="tel" autocomplete="off" required placeholder="Ej: 3001234567" value="<%= valores ? valores.telefono : '' %>">
         </div>
       </div>
 
@@ -58,7 +65,7 @@
       <div class="grid-2">
         <div id="campo-anticipo">
           <label for="anticipo">Anticipo recibido</label>
-          <input type="number" id="anticipo" name="anticipo" min="0" step="0.01" value="<%= valores ? valores.anticipo : '0' %>">
+          <input type="number" id="anticipo" name="anticipo" min="0" step="0.01" inputmode="decimal" value="<%= valores ? valores.anticipo : '0' %>">
         </div>
         <div>
           <label for="metodo_pago">Metodo de pago</label>
@@ -82,6 +89,11 @@
         <strong id="saldo-pendiente">$0</strong>
       </div>
 
+      <label class="venta-inmediata" id="campo-enviar-correo">
+        <input type="checkbox" id="enviar_correo" name="enviar_correo" value="1" <%= !valores || valores.enviar_correo ? 'checked' : '' %>>
+        <span>Enviar correo al cliente <span class="ayuda-inline" id="texto-enviar-correo">(confirmacion del pedido)</span></span>
+      </label>
+
       <button type="submit" class="btn btn-primary btn-full" id="btn-guardar-pedido">Guardar pedido</button>
     </form>
   </main>
@@ -89,14 +101,14 @@
   <template id="plantilla-producto">
     <div class="fila-producto">
       <input type="text" name="descripcion" placeholder="Descripcion" required>
-      <input type="number" name="cantidad" placeholder="Cant." min="1" value="1" required>
-      <input type="number" name="costo" placeholder="Costo c/u" min="0" step="0.01" required>
+      <input type="number" name="cantidad" placeholder="Cant." min="1" value="1" inputmode="numeric" required>
+      <input type="number" name="costo" placeholder="Costo c/u" min="0" step="0.01" inputmode="decimal" required>
       <span class="subtotal">$0</span>
       <button type="button" class="btn-quitar" title="Quitar">✕</button>
     </div>
   </template>
 
   <%- include('../partials/footer') %>
-  <script src="/js/nuevo-pedido.js"></script>
+  <script src="/js/nuevo-pedido.js?v=<%= versionAssets %>"></script>
 </body>
 </html>

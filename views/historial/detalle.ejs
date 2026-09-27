@@ -69,7 +69,8 @@
     <section class="zona-peligro">
       <h2>Zona de peligro</h2>
       <p>Elimina este pedido de forma permanente (datos, fotos y notas). Esta accion no se puede deshacer.</p>
-      <form action="/pedidos/<%= pedido.id %>/eliminar" method="POST" onsubmit="return confirm('¿Eliminar este pedido para siempre? Se perderan sus datos, fotos y notas. Esta accion no se puede deshacer.');">
+      <form action="/pedidos/<%= pedido.id %>/eliminar" method="POST" data-confirmar="¿Eliminar este pedido para siempre? Se perderan sus datos, fotos y notas. Esta accion no se puede deshacer.">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-peligro">Eliminar pedido</button>
       </form>
     </section>

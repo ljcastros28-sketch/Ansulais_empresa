@@ -4,6 +4,7 @@
     <button type="button" class="notas-cerrar" id="btn-cerrar-notas" aria-label="Cerrar notas">✕</button>
   </div>
   <form action="/pedidos/<%= pedido.id %>/notas" method="POST">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <textarea name="notas" placeholder="Caracteristicas especiales del mueble, novedades con el cliente, etc."><%= pedido.notas || '' %></textarea>
     <button type="submit" class="btn btn-primary btn-full btn-pequeno" style="margin-top:8px;">Guardar notas</button>
   </form>
