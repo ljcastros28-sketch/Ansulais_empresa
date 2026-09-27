@@ -120,7 +120,7 @@
             <% if (pedido.fecha_recordatorio_enviado) { %>
               <p class="mensaje-asunto">Ultimo envio: <%= mensajes.formatoFecha(pedido.fecha_recordatorio_enviado) %></p>
             <% } %>
-            <form action="/pedidos/<%= pedido.id %>/recordatorio/enviar" method="POST" style="margin-top:8px;">
+            <form action="/pedidos/<%= pedido.id %>/recordatorio/enviar" method="POST" data-texto-cargando="Enviando correo…" style="margin-top:8px;">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-primary btn-pequeno"><%= pedido.fecha_recordatorio_enviado ? 'Reenviar' : 'Enviar' %></button>
             </form>
@@ -142,14 +142,14 @@
             <% if (pedido.fecha_en_ruta) { %>
               <p class="mensaje-asunto">Ultimo envio: <%= mensajes.formatoFecha(pedido.fecha_en_ruta) %></p>
             <% } %>
-            <form action="/pedidos/<%= pedido.id %>/en-ruta/enviar" method="POST" style="margin-top:8px;">
+            <form action="/pedidos/<%= pedido.id %>/en-ruta/enviar" method="POST" data-texto-cargando="Enviando correo…" style="margin-top:8px;">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-primary btn-pequeno"><%= pedido.fecha_en_ruta ? 'Reenviar' : 'Enviar' %></button>
             </form>
           </details>
         <% } %>
 
-        <form action="/pedidos/<%= pedido.id %>/entregar" method="POST" data-confirmar="¿Confirmar que el pedido fue entregado? Se movera al historial." style="margin-top:12px;">
+        <form action="/pedidos/<%= pedido.id %>/entregar" method="POST" data-texto-cargando="Registrando entrega…" data-confirmar="¿Confirmar que el pedido fue entregado? Se movera al historial." style="margin-top:12px;">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-exito btn-full">Marcar como entregado</button>
         </form>
@@ -161,7 +161,7 @@
     <section class="zona-peligro">
       <h2>Zona de peligro</h2>
       <p>Elimina este pedido de forma permanente (datos, fotos y notas). Esta accion no se puede deshacer.</p>
-      <form action="/pedidos/<%= pedido.id %>/eliminar" method="POST" data-confirmar="¿Eliminar este pedido para siempre? Se perderan sus datos, fotos y notas. Esta accion no se puede deshacer.">
+      <form action="/pedidos/<%= pedido.id %>/eliminar" method="POST" data-texto-cargando="Eliminando pedido…" data-confirmar="¿Eliminar este pedido para siempre? Se perderan sus datos, fotos y notas. Esta accion no se puede deshacer.">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-peligro">Eliminar pedido</button>
       </form>

@@ -14,7 +14,7 @@
       <p class="error"><%= error %></p>
     <% } %>
 
-    <form action="/pedidos/nuevo" method="POST" class="form" id="form-pedido">
+    <form action="/pedidos/nuevo" method="POST" data-texto-cargando="Guardando pedido…" class="form" id="form-pedido">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="venta-inmediata">
         <input type="checkbox" id="venta_inmediata" name="venta_inmediata" value="1" <%= valores && valores.venta_inmediata ? 'checked' : '' %>>

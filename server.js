@@ -64,6 +64,10 @@ app.get('/sw.js', (req, res) => {
 
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
 
+// Chequeo de salud: responde al instante, sin sesion ni base de datos. Sirve para que un
+// servicio externo (ej. UptimeRobot) mantenga despierto el servidor de Render.
+app.get('/salud', (req, res) => res.type('text').send('ok'));
+
 // Huella de los estilos y scripts: va en sus URLs (?v=...) para que tras cada cambio el
 // navegador y la app instalada descarguen la version nueva en vez de usar la guardada.
 const versionAssets = crypto

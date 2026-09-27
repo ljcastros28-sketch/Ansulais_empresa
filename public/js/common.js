@@ -118,7 +118,10 @@ document.addEventListener('submit', function (e) {
 
 // Campos que envian su formulario apenas cambian (ej. elegir fotos para subir).
 document.addEventListener('change', function (e) {
-  if (e.target.matches('[data-autoenviar]') && e.target.form) e.target.form.submit();
+  if (!e.target.matches('[data-autoenviar]') || !e.target.form) return;
+  // requestSubmit (y no submit) para que se muestre el indicador de "cargando".
+  if (e.target.form.requestSubmit) e.target.form.requestSubmit();
+  else e.target.form.submit();
 });
 
 // ---------- App instalable (celular / tablet) ----------
@@ -196,4 +199,107 @@ document.addEventListener('submit', function (e) {
       window.alert('No hay conexion a internet. Intenta de nuevo cuando vuelva la señal.');
     }
   }, true);
+})();
+
+// ---------- Indicador de "cargando" ----------
+// Al tocar un enlace o enviar un formulario se muestra de inmediato una barra arriba y el
+// boton pasa a "Guardando…" con una ruedita. Ademas evita el doble toque (que podia crear
+// pedidos duplicados). Si tarda mucho, se avisa que el servidor puede estar despertando.
+(function () {
+  const barra = document.createElement('div');
+  barra.className = 'barra-carga';
+  barra.setAttribute('aria-hidden', 'true');
+
+  const aviso = document.createElement('div');
+  aviso.className = 'aviso-carga';
+  aviso.setAttribute('role', 'status');
+  aviso.hidden = true;
+
+  document.body.append(barra, aviso);
+
+  let temporizadorLento = null;
+  let botonesCargando = [];
+
+  function ruedita() {
+    const s = document.createElement('span');
+    s.className = 'ruedita';
+    s.setAttribute('aria-hidden', 'true');
+    return s;
+  }
+
+  function mostrarAviso(texto) {
+    aviso.textContent = '';
+    aviso.append(ruedita(), document.createTextNode(texto));
+    aviso.hidden = false;
+  }
+
+  function iniciarCarga(textoAviso) {
+    barra.classList.add('activa');
+    if (textoAviso) mostrarAviso(textoAviso);
+    clearTimeout(temporizadorLento);
+    temporizadorLento = setTimeout(function () {
+      mostrarAviso('Esta tardando mas de lo normal… Si la app estuvo un rato sin usarse, el servidor puede tardar hasta un minuto en despertar.');
+    }, 6000);
+  }
+
+  function terminarCarga() {
+    barra.classList.remove('activa');
+    aviso.hidden = true;
+    clearTimeout(temporizadorLento);
+    botonesCargando.forEach(function (b) {
+      b.disabled = false;
+      b.classList.remove('cargando');
+      if (b.dataset.htmlOriginal) b.innerHTML = b.dataset.htmlOriginal;
+    });
+    botonesCargando = [];
+    document.querySelectorAll('form[data-enviando]').forEach(function (f) { delete f.dataset.enviando; });
+  }
+
+  // Al volver con "atras" el navegador puede mostrar la pagina tal como quedo: se limpia.
+  window.addEventListener('pageshow', terminarCarga);
+
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const enlace = e.target.closest('a[href]');
+    if (!enlace || enlace.target || enlace.hasAttribute('download')) return;
+
+    const url = new URL(enlace.href, location.href);
+    if (url.origin !== location.origin) return;
+    if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
+
+    iniciarCarga();
+
+    // En el menu inferior, el boton tocado se marca al instante.
+    if (enlace.classList.contains('nav-inferior-item')) {
+      document.querySelectorAll('.nav-inferior-item.activo').forEach(function (a) { a.classList.remove('activo'); });
+      enlace.classList.add('activo');
+    }
+  });
+
+  document.addEventListener('submit', function (e) {
+    if (e.defaultPrevented) return; // cancelado (confirmacion "No" o sin conexion)
+    const form = e.target;
+    if (form.hasAttribute('data-descarga')) return; // descarga un archivo, no cambia de pantalla
+
+    if (form.dataset.enviando) {
+      e.preventDefault(); // doble toque: ya se esta enviando
+      return;
+    }
+    form.dataset.enviando = '1';
+
+    const textoCarga = form.dataset.textoCargando || 'Guardando…';
+    const boton = e.submitter || form.querySelector('[type="submit"]');
+    if (boton) {
+      boton.dataset.htmlOriginal = boton.innerHTML;
+      boton.classList.add('cargando');
+      boton.textContent = '';
+      boton.append(ruedita(), document.createTextNode(textoCarga));
+      // Se deshabilita justo despues del envio, para no interferir con el.
+      setTimeout(function () { boton.disabled = true; }, 0);
+      botonesCargando.push(boton);
+    }
+
+    // Formularios sin boton visible (ej. subir fotos): el aviso muestra que esta pasando.
+    iniciarCarga(boton && boton.offsetParent !== null ? null : textoCarga);
+  });
 })();

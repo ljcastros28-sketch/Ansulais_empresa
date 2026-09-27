@@ -24,7 +24,7 @@
   </div>
 
   <div class="fotos-grid">
-    <form action="/pedidos/<%= pedido.id %>/fotos" method="POST" enctype="multipart/form-data">
+    <form action="/pedidos/<%= pedido.id %>/fotos" method="POST" data-texto-cargando="Subiendo fotos…" enctype="multipart/form-data">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="foto-agregar-tile">
         <input type="file" name="fotos" accept="image/*" multiple capture="environment" data-autoenviar>
@@ -37,7 +37,7 @@
         <a href="<%= urlGrande(foto) %>" target="_blank" rel="noopener">
           <img src="<%= urlChica(foto, 200) %>" alt="" loading="lazy">
         </a>
-        <form action="/pedidos/<%= pedido.id %>/fotos/<%= foto.id %>/eliminar" method="POST" data-confirmar="¿Eliminar esta foto?">
+        <form action="/pedidos/<%= pedido.id %>/fotos/<%= foto.id %>/eliminar" method="POST" data-texto-cargando="Eliminando foto…" data-confirmar="¿Eliminar esta foto?">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn-quitar" title="Eliminar foto">✕</button>
         </form>

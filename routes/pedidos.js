@@ -79,6 +79,14 @@ async function intentarEnviarCorreo(pedido, msg, attachments) {
   }
 }
 
+// Ejecuta una tarea (tipicamente enviar un correo) sin hacer esperar a la pantalla: el
+// envio a Brevo tarda de medio segundo a varios, y el usuario no necesita esperarlo.
+function enSegundoPlano(tarea) {
+  Promise.resolve()
+    .then(tarea)
+    .catch((err) => console.error('Error en tarea en segundo plano:', err.message));
+}
+
 // Fecha de hoy (AAAA-MM-DD) en la hora de la tienda, no la del servidor (Render usa UTC:
 // despues de las 7 p. m. en Colombia, para el servidor ya seria "manana").
 const ZONA_HORARIA_TIENDA = process.env.ZONA_HORARIA || 'America/Bogota';
@@ -232,21 +240,29 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
       ),
     ]);
 
-    const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
-    if (enviarCorreoCliente) {
-      const msg = mensajes.mensajeEntregaFinal(pedido, productosGuardados);
-      await intentarEnviarCorreo(pedido, msg);
+    if (enviarCorreoCliente && correo) {
+      enSegundoPlano(async () => {
+        const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
+        await intentarEnviarCorreo(pedido, mensajes.mensajeEntregaFinal(pedido, productosGuardados));
+      });
     }
 
     return res.redirect(`/historial/${pedidoId}`);
   }
 
-  if (enviarCorreoCliente) {
-    const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
-    const msg = mensajes.mensajeConfirmacionPedido(pedido, productosGuardados);
-    if (await intentarEnviarCorreo(pedido, msg)) {
+  if (enviarCorreoCliente && correo) {
+    // Se marca como enviado de una vez (el envio va en segundo plano); si Brevo falla o no
+    // esta configurado, se corrige la marca para que el detalle diga la verdad.
+    if (process.env.BREVO_API_KEY) {
       await db.run('UPDATE pedidos SET correo_confirmacion_enviado = 1 WHERE id = ?', [pedidoId]);
     }
+    enSegundoPlano(async () => {
+      const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
+      const enviado = await intentarEnviarCorreo(pedido, mensajes.mensajeConfirmacionPedido(pedido, productosGuardados));
+      if (!enviado && process.env.BREVO_API_KEY) {
+        await db.run('UPDATE pedidos SET correo_confirmacion_enviado = 0 WHERE id = ?', [pedidoId]);
+      }
+    });
   }
 
   res.redirect(`/pedidos/${pedidoId}?mostrarConfirmacion=1`);
@@ -331,34 +347,30 @@ router.post('/pedidos/:id/productos/:productoId/estado', asyncHandler(async (req
     return res.status(400).send('Estado invalido');
   }
 
-  const datos = await obtenerPedidoConProductos(req.params.id);
+  const [datos, producto] = await Promise.all([
+    obtenerPedidoConProductos(req.params.id),
+    db.queryOne('SELECT id FROM productos WHERE id = ? AND pedido_id = ?', [req.params.productoId, req.params.id]),
+  ]);
   if (!datos) return res.status(404).send('Pedido no encontrado');
+  if (!producto) return res.status(404).send('Producto no encontrado');
 
-  const productoActualizado = await db.queryOne(
-    'SELECT * FROM productos WHERE id = ? AND pedido_id = ?',
-    [req.params.productoId, req.params.id]
-  );
-  if (!productoActualizado) return res.status(404).send('Producto no encontrado');
-
+  // El cambio y la relectura de los productos van en un solo viaje a la base de datos.
   const fechaFinalizado = estado === 'finalizado' ? new Date().toISOString() : null;
-  await db.run(
-    `UPDATE productos SET estado = ?, fecha_finalizado = ? WHERE id = ? AND pedido_id = ?`,
-    [estado, fechaFinalizado, req.params.productoId, req.params.id]
-  );
+  const [, productosActualizados] = await db.lote([
+    [`UPDATE productos SET estado = ?, fecha_finalizado = ? WHERE id = ? AND pedido_id = ?`,
+      [estado, fechaFinalizado, req.params.productoId, req.params.id]],
+    ['SELECT estado FROM productos WHERE pedido_id = ?', [req.params.id]],
+  ]);
 
   let query = '';
 
   if (estado === 'finalizado') {
     // Al cliente no se le escribe por cada producto: solo cuando TODO el pedido esta listo.
-    const productosActualizados = await db.query('SELECT * FROM productos WHERE pedido_id = ?', [req.params.id]);
     if (todosFinalizados(productosActualizados) && !datos.pedido.fecha_fabricacion_finalizada) {
-      await db.run('UPDATE pedidos SET fecha_fabricacion_finalizada = ? WHERE id = ?', [
-        new Date().toISOString(),
-        req.params.id,
-      ]);
-      const pedidoActualizado = await db.queryOne('SELECT * FROM pedidos WHERE id = ?', [req.params.id]);
-      const msgTodos = mensajes.mensajeTodosFinalizados(pedidoActualizado);
-      await intentarEnviarCorreo(pedidoActualizado, msgTodos);
+      const fechaListo = new Date().toISOString();
+      await db.run('UPDATE pedidos SET fecha_fabricacion_finalizada = ? WHERE id = ?', [fechaListo, req.params.id]);
+      const pedidoActualizado = { ...datos.pedido, fecha_fabricacion_finalizada: fechaListo };
+      enSegundoPlano(() => intentarEnviarCorreo(pedidoActualizado, mensajes.mensajeTodosFinalizados(pedidoActualizado)));
       query = '?mostrarTodosFinalizados=1';
     }
   } else if (datos.pedido.fecha_fabricacion_finalizada) {
@@ -452,12 +464,13 @@ router.post('/pedidos/:id/fotos', subirFoto.array('fotos', 10), verificarCsrf, a
     return res.status(400).send('Uno de los archivos no es una imagen valida. No se subio nada.');
   }
 
-  for (const file of archivos) {
-    const resultado = await almacenFotos.subirFoto(file.buffer, req.params.id);
-    await db.run(
+  // Todas las fotos suben a la vez (no una tras otra) y se registran en un solo viaje.
+  const subidas = await Promise.all(archivos.map((file) => almacenFotos.subirFoto(file.buffer, req.params.id)));
+  if (subidas.length > 0) {
+    await db.lote(subidas.map((resultado, i) => [
       `INSERT INTO fotos (pedido_id, categoria, nombre_archivo, nombre_original, url) VALUES (?, 'general', ?, ?, ?)`,
-      [req.params.id, resultado.public_id, texto(file.originalname, 200), resultado.secure_url]
-    );
+      [req.params.id, resultado.public_id, texto(archivos[i].originalname, 200), resultado.secure_url],
+    ]));
   }
 
   const destino = pedido.archivado ? `/historial/${req.params.id}` : `/pedidos/${req.params.id}`;
@@ -504,14 +517,14 @@ router.post('/pedidos/:id/entregar', asyncHandler(async (req, res) => {
     return res.status(400).send('Todos los productos deben estar finalizados antes de marcar como entregado.');
   }
 
+  const fechaEntregado = new Date().toISOString();
   await db.run(
     `UPDATE pedidos SET estado = 'entregado', archivado = 1, fecha_entregado = ? WHERE id = ?`,
-    [new Date().toISOString(), req.params.id]
+    [fechaEntregado, req.params.id]
   );
 
-  const pedidoActualizado = await db.queryOne('SELECT * FROM pedidos WHERE id = ?', [req.params.id]);
-  const msg = mensajes.mensajeEntregaFinal(pedidoActualizado, datos.productos);
-  await intentarEnviarCorreo(pedidoActualizado, msg);
+  const pedidoActualizado = { ...datos.pedido, estado: 'entregado', archivado: 1, fecha_entregado: fechaEntregado };
+  enSegundoPlano(() => intentarEnviarCorreo(pedidoActualizado, mensajes.mensajeEntregaFinal(pedidoActualizado, datos.productos)));
 
   res.redirect(`/historial/${req.params.id}`);
 }));

@@ -13,7 +13,7 @@
     <section class="bloque-entrega">
       <h2 style="margin-top:0;">Generar PDF del mes</h2>
       <p class="tarjeta-info">Descarga toda la informacion (datos, productos y fotos) de los pedidos entregados en un mes — util para guardar y luego poder eliminar ese historial con tranquilidad.</p>
-      <form action="/historial/pdf" method="GET" class="form-fecha" style="max-width:260px;">
+      <form action="/historial/pdf" method="GET" data-descarga class="form-fecha" style="max-width:260px;">
         <label for="mes-pdf">Mes</label>
         <input type="month" id="mes-pdf" name="mes" value="<%= new Date().toISOString().slice(0,7) %>" required>
         <button type="submit" class="btn btn-primary">Generar PDF</button>

@@ -20,6 +20,13 @@ async function run(sql, params = []) {
   return { lastInsertRowid: Number(resultado.lastInsertRowid), changes: resultado.rowsAffected };
 }
 
+// Varias consultas en un solo viaje a la base de datos (y en una sola transaccion).
+// Devuelve las filas de cada una, en el mismo orden.
+async function lote(consultas) {
+  const resultados = await client.batch(consultas.map(([sql, args = []]) => ({ sql, args })), 'write');
+  return resultados.map((r) => r.rows);
+}
+
 async function columnaExiste(tabla, columna) {
   const columnas = await query(`PRAGMA table_info(${tabla})`);
   return columnas.some((c) => c.name === columna);
@@ -114,4 +121,4 @@ async function crearEsquema() {
   );
 }
 
-module.exports = { query, queryOne, run, crearEsquema, client };
+module.exports = { query, queryOne, run, lote, crearEsquema, client };
