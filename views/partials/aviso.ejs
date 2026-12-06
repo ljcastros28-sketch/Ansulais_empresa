@@ -1,0 +1,3 @@
+<% if (aviso) { %>
+  <p class="<%= aviso.tipo === 'error' ? 'error' : 'aviso-ok' %>" role="<%= aviso.tipo === 'error' ? 'alert' : 'status' %>"><%= aviso.texto %></p>
+<% } %>

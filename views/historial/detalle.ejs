@@ -10,6 +10,8 @@
   <main class="contenedor-detalle" id="contenido">
     <a href="/historial" class="volver">&larr; Volver al historial</a>
 
+    <%- include('../partials/aviso') %>
+
     <div class="detalle-layout">
     <div class="detalle-principal">
 
@@ -51,15 +53,17 @@
     </div>
 
     <% const msgFinal = mensajes.mensajeEntregaFinal(pedido, productos); %>
-    <section class="bloque-entrega">
-      <h2>Mensaje de agradecimiento + recibo</h2>
-      <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msgFinal.asunto %></p>
-      <textarea readonly class="mensaje-texto mensaje-texto-grande" id="msg-final" aria-label="Texto del mensaje"><%= msgFinal.cuerpo %></textarea>
+    <section class="bloque-entrega" id="recibo">
+      <h2>Recibo y agradecimiento</h2>
+      <%- include('../partials/correo-manual', {
+        id: 'recibo',
+        msg: msgFinal,
+        accion: `/pedidos/${pedido.id}/recibo/enviar`,
+        textoBoton: 'Enviar recibo por correo',
+        enviado: pedido.fecha_recibo_enviado ? `Enviado el ${mensajes.formatoFecha(pedido.fecha_recibo_enviado)}` : null,
+      }) %>
+      <p class="ayuda">También puedes enviarlo por WhatsApp:</p>
       <div class="acciones-mensaje">
-        <button type="button" class="btn btn-secundario btn-pequeno" data-copiar="msg-final">Copiar texto</button>
-        <% if (pedido.correo) { %>
-          <a class="btn btn-secundario btn-pequeno" href="mailto:<%= pedido.correo %>?subject=<%= encodeURIComponent(msgFinal.asunto) %>&body=<%= encodeURIComponent(msgFinal.cuerpo) %>">Abrir correo</a>
-        <% } %>
         <a class="btn btn-whatsapp btn-pequeno" href="<%= buildWhatsAppLink(pedido.telefono, msgFinal.cuerpo) %>" target="_blank" rel="noopener">Enviar por WhatsApp</a>
       </div>
     </section>

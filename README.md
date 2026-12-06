@@ -68,8 +68,9 @@ Por defecto queda disponible en `http://localhost:3000`.
      estan listos. Marcar productos como listos nunca envia correos.
   3. Recordatorio de entrega: manual, con un boton.
   4. "En ruta": manual, con un boton (tambien se puede marcar en ruta sin correo).
-  5. Recibo final: automatico al marcarlo como entregado. En ventas inmediatas depende
-     de la casilla del formulario.
+  5. Recibo final: manual, con un boton en el detalle del historial. Marcar como entregado
+     nunca envia correos. En ventas inmediatas tambien se puede pedir con la casilla del
+     formulario.
 - **Marcar como entregado**: mueve el pedido de "Pedidos" a "Historial" (no se borra,
   queda archivado).
 - **Ventas**: totales por semana, mes o año, con un grafico comparativo.

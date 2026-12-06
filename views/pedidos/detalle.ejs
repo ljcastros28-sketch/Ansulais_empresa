@@ -14,9 +14,7 @@
   <main class="contenedor-detalle" id="contenido">
     <a href="/pedidos" class="volver">&larr; Volver a pedidos</a>
 
-    <% if (aviso) { %>
-      <p class="<%= aviso.tipo === 'error' ? 'error' : 'aviso-ok' %>" role="<%= aviso.tipo === 'error' ? 'alert' : 'status' %>"><%= aviso.texto %></p>
-    <% } %>
+    <%- include('../partials/aviso') %>
 
     <div class="detalle-layout">
     <div class="detalle-principal">
@@ -174,8 +172,8 @@
 
         <div class="subpaso">
           <h3>Cuando el cliente lo reciba</h3>
-          <p class="ayuda">El pedido pasa al historial.<%= pedido.correo ? ` Se envía automáticamente el recibo a ${pedido.correo}.` : '' %></p>
-          <form action="/pedidos/<%= pedido.id %>/entregar" method="POST" data-texto-cargando="Registrando entrega…" data-confirmar="¿Confirmar que el pedido fue entregado? Pasará al historial<%= pedido.correo ? ' y se enviará el recibo a ' + pedido.correo : '' %>.">
+          <p class="ayuda">El pedido pasa al historial. No se envía ningún correo: allí podrás enviar el recibo con un botón.</p>
+          <form action="/pedidos/<%= pedido.id %>/entregar" method="POST" data-texto-cargando="Registrando entrega…" data-confirmar="¿Confirmar que el pedido fue entregado? Pasará al historial. No se enviará ningún correo.">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-exito btn-full btn-grande">Marcar como entregado</button>
           </form>

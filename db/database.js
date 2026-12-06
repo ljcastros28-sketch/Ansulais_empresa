@@ -126,6 +126,15 @@ async function crearEsquema() {
     ], 'write');
   }
 
+  if (!(await columnaExiste('pedidos', 'fecha_recibo_enviado'))) {
+    // Antes el recibo salia solo al entregar: los pedidos ya entregados se marcan como
+    // enviados, para no ofrecer enviarles el mismo correo por segunda vez.
+    await client.batch([
+      'ALTER TABLE pedidos ADD COLUMN fecha_recibo_enviado TEXT',
+      `UPDATE pedidos SET fecha_recibo_enviado = fecha_entregado WHERE archivado = 1 AND correo <> ''`,
+    ], 'write');
+  }
+
   await client.execute(
     `UPDATE pedidos SET estado = 'en_fabricacion' WHERE estado IN ('activo', 'cerca_finalizacion', 'fabricacion_finalizada')`
   );

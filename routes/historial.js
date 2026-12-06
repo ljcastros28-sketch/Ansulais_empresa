@@ -3,6 +3,7 @@ const db = require('../db/database');
 const mensajes = require('../utils/mensajes');
 const asyncHandler = require('../utils/asyncHandler');
 const paginaError = require('../utils/paginaError');
+const { obtenerAviso } = require('../utils/avisos');
 const almacenFotos = require('../utils/almacenFotos');
 const { generarPdfHistorial } = require('../utils/pdfHistorial');
 
@@ -67,6 +68,7 @@ router.get('/historial/:id', asyncHandler(async (req, res) => {
     total: mensajes.calcularTotalPedido(productos),
     fotos,
     almacenFotos,
+    aviso: obtenerAviso(req.query.aviso),
     mostrarFotos: req.query.mostrarFotos === '1',
     mensajes,
   });

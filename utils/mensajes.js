@@ -104,7 +104,7 @@ function mensajeConfirmacionPedido(pedido, productos) {
     `Total: ${formatoMoneda(total)}\n` +
     `Anticipo recibido (${etiquetaMetodoPago(pedido.metodo_pago)}): ${formatoMoneda(anticipo)}\n` +
     `Saldo pendiente (contraentrega): ${formatoMoneda(saldo)}\n\n` +
-    `Nuestro tiempo estimado de fabricación es de 20 días calendario. Te avisaremos por este medio cuando todo tu pedido esté listo.\n\n` +
+    `Nuestro tiempo estimado de fabricación es de 20 días calendario. Te avisaremos por correo o WhatsApp cuando todo tu pedido esté listo.\n\n` +
     `La entrega la coordinamos contigo únicamente por WhatsApp o llamada telefónica, así que no necesitas acercarte al almacén.\n\n` +
     `Cualquier duda, escríbenos por WhatsApp.\n\n` +
     `Gracias por confiar en Ansulais 💛\nComodidad para tu hogar` +
@@ -158,7 +158,7 @@ function mensajeEnRuta(pedido) {
   return { asunto, cuerpo };
 }
 
-// 5. Correo automatico al marcar el pedido como entregado (recibo + agradecimiento)
+// 5. Recibo + agradecimiento de un pedido entregado (envio manual)
 function mensajeEntregaFinal(pedido, productos) {
   const total = calcularTotalPedido(productos);
   const anticipo = pedido.anticipo || 0;

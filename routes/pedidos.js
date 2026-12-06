@@ -8,6 +8,7 @@ const mensajes = require('../utils/mensajes');
 const { enviarCorreo } = require('../utils/email');
 const asyncHandler = require('../utils/asyncHandler');
 const paginaError = require('../utils/paginaError');
+const { obtenerAviso } = require('../utils/avisos');
 const almacenFotos = require('../utils/almacenFotos');
 const { generarTiquetePedidoPng } = require('../utils/ticketPedido');
 const { verificarCsrf } = require('../middleware/seguridad');
@@ -91,24 +92,6 @@ async function enviarCorreoManual(pedido, msg) {
     console.error(`No se pudo enviar el correo del pedido ${pedido.id}:`, err.message);
     return 'correo_fallido';
   }
-}
-
-// Mensajes que se muestran arriba en el detalle despues de una accion (?aviso=clave).
-const AVISOS = {
-  creado: { tipo: 'ok', texto: 'Pedido guardado. No se envió ningún correo al cliente.' },
-  creado_con_correo: { tipo: 'ok', texto: 'Pedido guardado. El correo de confirmación se está enviando al cliente.' },
-  confirmacion_enviada: { tipo: 'ok', texto: 'Correo de confirmación enviado al cliente.' },
-  listo_enviado: { tipo: 'ok', texto: 'Correo de "pedido listo" enviado al cliente.' },
-  recordatorio_enviado: { tipo: 'ok', texto: 'Recordatorio de entrega enviado al cliente.' },
-  en_ruta_enviado: { tipo: 'ok', texto: 'Pedido marcado en ruta. Se envió el correo al cliente.' },
-  en_ruta: { tipo: 'ok', texto: 'Pedido marcado en ruta. No se envió ningún correo.' },
-  notas_guardadas: { tipo: 'ok', texto: 'Notas guardadas.' },
-  sin_correo: { tipo: 'error', texto: 'Este cliente no tiene correo registrado. Puedes escribirle por WhatsApp.' },
-  correo_fallido: { tipo: 'error', texto: 'No se pudo enviar el correo. Intenta de nuevo o escríbele al cliente por WhatsApp.' },
-};
-
-function obtenerAviso(clave) {
-  return typeof clave === 'string' && Object.hasOwn(AVISOS, clave) ? AVISOS[clave] : null;
 }
 
 // Ejecuta una tarea (tipicamente enviar un correo) sin hacer esperar a la pantalla: el
@@ -297,13 +280,16 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
     ]);
 
     if (enviarCorreoCliente && correo) {
+      // Igual que la confirmacion: se marca de una vez y se corrige si el envio falla.
+      await db.run('UPDATE pedidos SET fecha_recibo_enviado = ? WHERE id = ?', [new Date().toISOString(), pedidoId]);
       enSegundoPlano(async () => {
         const { pedido, productos: productosGuardados } = await obtenerPedidoConProductos(pedidoId);
-        await intentarEnviarCorreo(pedido, mensajes.mensajeEntregaFinal(pedido, productosGuardados));
+        const enviado = await intentarEnviarCorreo(pedido, mensajes.mensajeEntregaFinal(pedido, productosGuardados));
+        if (!enviado) await db.run('UPDATE pedidos SET fecha_recibo_enviado = NULL WHERE id = ?', [pedidoId]);
       });
     }
 
-    return res.redirect(`/historial/${pedidoId}`);
+    return res.redirect(`/historial/${pedidoId}?aviso=${enviarCorreoCliente && correo ? 'venta_con_correo' : 'venta'}`);
   }
 
   if (enviarCorreoCliente && correo) {
@@ -381,7 +367,7 @@ router.post('/pedidos/:id/notas', asyncHandler(async (req, res) => {
   if (!pedido) return paginaError(res, 404, 'Pedido no encontrado');
 
   await db.run('UPDATE pedidos SET notas = ? WHERE id = ?', [texto(req.body.notas, 10000), req.params.id]);
-  res.redirect(pedido.archivado ? `/historial/${req.params.id}` : `/pedidos/${req.params.id}?aviso=notas_guardadas`);
+  res.redirect(`/${pedido.archivado ? 'historial' : 'pedidos'}/${req.params.id}?aviso=notas_guardadas`);
 }));
 
 // ---------- Eliminar un pedido definitivamente (no se puede deshacer) ----------
@@ -577,7 +563,7 @@ router.post('/pedidos/:id/fotos/:fotoId/eliminar', asyncHandler(async (req, res)
   res.redirect(`${destino}?mostrarFotos=1`);
 }));
 
-// ---------- Marcar como entregado (archiva el pedido) ----------
+// ---------- Marcar como entregado (archiva el pedido, sin enviar ningun correo) ----------
 router.post('/pedidos/:id/entregar', asyncHandler(async (req, res) => {
   const datos = await obtenerPedidoConProductos(req.params.id);
   if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
@@ -591,10 +577,22 @@ router.post('/pedidos/:id/entregar', asyncHandler(async (req, res) => {
     [fechaEntregado, req.params.id]
   );
 
-  const pedidoActualizado = { ...datos.pedido, estado: 'entregado', archivado: 1, fecha_entregado: fechaEntregado };
-  enSegundoPlano(() => intentarEnviarCorreo(pedidoActualizado, mensajes.mensajeEntregaFinal(pedidoActualizado, datos.productos)));
+  res.redirect(`/historial/${req.params.id}?aviso=entregado`);
+}));
 
-  res.redirect(`/historial/${req.params.id}`);
+// ---------- Enviar el recibo de un pedido entregado (solo con el boton, nunca automatico) ----------
+router.post('/pedidos/:id/recibo/enviar', asyncHandler(async (req, res) => {
+  const datos = await obtenerPedidoConProductos(req.params.id);
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
+  if (!datos.pedido.archivado) {
+    return paginaError(res, 400, 'Este pedido todavía no está marcado como entregado. No se envió ningún correo.');
+  }
+
+  const resultado = await enviarCorreoManual(datos.pedido, mensajes.mensajeEntregaFinal(datos.pedido, datos.productos));
+  if (resultado !== 'enviado') return res.redirect(`/historial/${req.params.id}?aviso=${resultado}`);
+
+  await db.run('UPDATE pedidos SET fecha_recibo_enviado = ? WHERE id = ?', [new Date().toISOString(), req.params.id]);
+  res.redirect(`/historial/${req.params.id}?aviso=recibo_enviado`);
 }));
 
 module.exports = router;
