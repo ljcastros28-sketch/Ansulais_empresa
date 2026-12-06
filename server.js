@@ -33,6 +33,7 @@ const authRoutes = require('./routes/auth');
 const pedidosRoutes = require('./routes/pedidos');
 const historialRoutes = require('./routes/historial');
 const ventasRoutes = require('./routes/ventas');
+const paginaError = require('./utils/paginaError');
 const { buildWhatsAppLink, normalizarTelefono } = require('./utils/whatsapp');
 
 const app = express();
@@ -77,6 +78,7 @@ const versionAssets = crypto
     .join(''))
   .digest('hex')
   .slice(0, 10);
+app.locals.versionAssets = versionAssets;
 app.use(express.urlencoded({ extended: true, limit: '200kb', parameterLimit: 500 }));
 
 // La sesion expira tras SESSION_HORAS sin actividad (cada visita la renueva).
@@ -106,7 +108,6 @@ app.use((req, res, next) => {
   res.locals.autenticado = Boolean(req.session && req.session.autenticado);
   res.locals.buildWhatsAppLink = buildWhatsAppLink;
   res.locals.normalizarTelefono = normalizarTelefono;
-  res.locals.versionAssets = versionAssets;
   res.locals.rutaActual = req.path;
   next();
 });
@@ -119,19 +120,19 @@ app.use(requireAuth, pedidosRoutes);
 app.use(requireAuth, historialRoutes);
 app.use(requireAuth, ventasRoutes);
 
-app.use((req, res) => res.status(404).send('Pagina no encontrada'));
+app.use((req, res) => paginaError(res, 404, 'Página no encontrada.'));
 
 // Cualquier error no manejado cae aqui en vez de tumbar el servidor completo.
 // Nunca se muestran detalles internos (stack, SQL) al navegador, solo en el log.
 app.use((err, req, res, next) => {
   if (err.code === 'LIMIT_FILE_SIZE' || err.code === 'LIMIT_FILE_COUNT' || err.message === 'Solo se permiten imagenes') {
-    return res.status(400).send('Archivo no permitido: solo imagenes de hasta 8 MB, maximo 10 a la vez.');
+    return paginaError(res, 400, 'Archivo no permitido: solo imagenes de hasta 8 MB, maximo 10 a la vez.');
   }
   if (err.type === 'entity.too.large' || err.type === 'parameters.too.many') {
-    return res.status(413).send('La informacion enviada es demasiado grande.');
+    return paginaError(res, 413, 'La informacion enviada es demasiado grande.');
   }
   console.error(err);
-  res.status(500).send('Ocurrio un error inesperado. Por favor intenta de nuevo.');
+  paginaError(res, 500, 'Ocurrió un error inesperado. Por favor intenta de nuevo.');
 });
 
 const PORT = process.env.PORT || 3000;

@@ -57,25 +57,26 @@ Por defecto queda disponible en `http://localhost:3000`.
 - **Nuevo pedido**: fecha del pedido (hoy por defecto; se puede poner una fecha pasada
   para registrar pedidos de dias atras), cedula, nombre, direccion, correo, telefono,
   metodo de pago, anticipo y productos (descripcion, cantidad, costo). El total y el
-  saldo pendiente se calculan solos. La casilla "Enviar correo al cliente" decide si se
-  manda el correo de confirmacion (o el recibo, en ventas inmediatas).
+  saldo pendiente se calculan solos. La casilla "Correo al cliente" (sin marcar por
+  defecto) decide si se manda el correo de confirmacion (o el recibo, en ventas
+  inmediatas).
 - **Pedidos**: lista de pedidos activos. Al entrar a uno se ve cada producto con su
   estado (En fabricacion / Finalizado), notas internas, y una galeria de fotos.
 - Correos al cliente (solo si tiene correo registrado):
-  1. Confirmacion al crear el pedido (opcional, con la casilla del formulario).
-  2. "Tu pedido esta listo": cuando TODOS los productos quedan finalizados. Avisa que
-     la entrega se coordina por WhatsApp o llamada, sin ir al almacen. No se envia nada
-     por producto individual.
+  1. Confirmacion: opcional, con la casilla al crear el pedido o despues con un boton.
+  2. "Tu pedido esta listo": manual. El boton aparece solo cuando TODOS los productos
+     estan listos. Marcar productos como listos nunca envia correos.
   3. Recordatorio de entrega: manual, con un boton.
-  4. "En ruta": manual, con un boton.
-  5. Recibo final al marcarlo como entregado (o al registrar una venta inmediata).
+  4. "En ruta": manual, con un boton (tambien se puede marcar en ruta sin correo).
+  5. Recibo final: automatico al marcarlo como entregado. En ventas inmediatas depende
+     de la casilla del formulario.
 - **Marcar como entregado**: mueve el pedido de "Pedidos" a "Historial" (no se borra,
   queda archivado).
 - **Ventas**: totales por semana, mes o año, con un grafico comparativo.
 - **WhatsApp**: los mensajes que se envian manualmente incluyen un boton `wa.me/...`
   con el texto ya listo (no usa la API oficial de WhatsApp).
 - **Eliminar pedido**: borra un pedido de forma permanente (incluyendo sus fotos en
-  Cloudinary) desde la "Zona de peligro" en su detalle.
+  Cloudinary) desde la opcion "Eliminar este pedido", al final de su detalle.
 
 ## App en el celular o la tablet
 

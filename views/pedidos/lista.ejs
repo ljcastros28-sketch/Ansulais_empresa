@@ -7,28 +7,38 @@
 <body>
   <%- include('../partials/header') %>
 
-  <main class="contenedor">
+  <main class="contenedor" id="contenido">
     <div class="encabezado-pagina">
       <h1>Pedidos activos</h1>
       <a href="/pedidos/nuevo" class="btn btn-primary">+ Nuevo pedido</a>
     </div>
 
     <% if (pedidos.length === 0) { %>
-      <p class="vacio">No hay pedidos activos todavia.</p>
-    <% } else { %>
+      <p class="vacio">No hay pedidos activos todavía. Toca "+ Nuevo pedido" para crear el primero.</p>
+    <% } else {
+         const contar = (clave) => pedidos.filter((p) => mensajes.claveEstadoPedido(p) === clave).length;
+    %>
+      <%- include('../partials/buscador', { filtros: [
+        { clave: '', etiqueta: 'Todos', cantidad: pedidos.length },
+        { clave: 'en_fabricacion', etiqueta: 'En fabricación', cantidad: contar('en_fabricacion') },
+        { clave: 'listo', etiqueta: 'Listos', cantidad: contar('listo') },
+        { clave: 'en_ruta', etiqueta: 'En ruta', cantidad: contar('en_ruta') },
+      ] }) %>
+
       <div class="lista-tarjetas">
-        <% pedidos.forEach(function(p) { %>
-          <a href="/pedidos/<%= p.id %>" class="tarjeta">
+        <% pedidos.forEach(function(p) {
+             const fechaEntrega = p.fecha_entrega_acordada || p.fecha_entrega_aproximada;
+             const plural = p.totalProductos === 1 ? '' : 's';
+        %>
+          <a href="/pedidos/<%= p.id %>" class="tarjeta" data-estado="<%= mensajes.claveEstadoPedido(p) %>" data-buscar="<%= [p.id, p.nombre, p.cedula, p.telefono].join(' ') %>">
             <div class="tarjeta-top">
-              <strong><%= p.nombre %></strong>
+              <strong class="tarjeta-nombre"><%= p.nombre %></strong>
               <span class="badge badge-estado-<%= mensajes.claveEstadoPedido(p) %>"><%= mensajes.etiquetaEstadoPedido(p) %></span>
             </div>
-            <div class="tarjeta-info">
-              <span>C.C. <%= p.cedula %> · <%= p.finalizados %>/<%= p.totalProductos %> productos finalizados</span>
-            </div>
+            <div class="tarjeta-info">Pedido N.° <%= p.id %> · <%= p.finalizados %> de <%= p.totalProductos %> producto<%= plural %> listo<%= plural %></div>
             <div class="tarjeta-bottom">
-              <span class="total"><%= '$' + Math.round(p.total).toLocaleString('es-CO') %></span>
-              <span class="fecha"><%= p.fecha_creacion.slice(0,10) %></span>
+              <span class="total"><%= mensajes.formatoMoneda(p.total) %></span>
+              <span class="fecha"><%= fechaEntrega ? `Entrega${p.fecha_entrega_acordada ? '' : ' aprox.'}: ${mensajes.formatoFecha(fechaEntrega)}` : `Creado: ${mensajes.formatoFecha(p.fecha_creacion)}` %></span>
             </div>
           </a>
         <% }); %>

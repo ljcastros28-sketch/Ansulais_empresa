@@ -7,35 +7,37 @@
 <body>
   <%- include('../partials/header') %>
 
-  <main class="contenedor">
-    <h1>Historial de pedidos entregados</h1>
+  <main class="contenedor" id="contenido">
+    <h1>Pedidos entregados</h1>
 
-    <section class="bloque-entrega">
-      <h2 style="margin-top:0;">Generar PDF del mes</h2>
-      <p class="tarjeta-info">Descarga toda la informacion (datos, productos y fotos) de los pedidos entregados en un mes — util para guardar y luego poder eliminar ese historial con tranquilidad.</p>
-      <form action="/historial/pdf" method="GET" data-descarga class="form-fecha" style="max-width:260px;">
+    <details class="bloque-entrega">
+      <summary>Descargar PDF del mes</summary>
+      <p class="ayuda">Incluye los datos, productos y fotos de los pedidos entregados ese mes. Sirve como copia antes de eliminar historial.</p>
+      <form action="/historial/pdf" method="GET" data-descarga class="form-fecha" style="max-width:280px;">
         <label for="mes-pdf">Mes</label>
         <input type="month" id="mes-pdf" name="mes" value="<%= new Date().toISOString().slice(0,7) %>" required>
-        <button type="submit" class="btn btn-primary">Generar PDF</button>
+        <button type="submit" class="btn btn-primary">Descargar PDF</button>
       </form>
-    </section>
+    </details>
 
     <% if (pedidos.length === 0) { %>
-      <p class="vacio">Todavia no hay pedidos entregados.</p>
+      <p class="vacio">Todavía no hay pedidos entregados.</p>
     <% } else { %>
+      <%- include('../partials/buscador', { filtros: [] }) %>
+
       <div class="lista-tarjetas">
         <% pedidos.forEach(function(p) { %>
-          <a href="/historial/<%= p.id %>" class="tarjeta">
+          <a href="/historial/<%= p.id %>" class="tarjeta" data-buscar="<%= [p.id, p.nombre, p.cedula, p.telefono].join(' ') %>">
             <div class="tarjeta-top">
-              <strong><%= p.nombre %></strong>
+              <strong class="tarjeta-nombre"><%= p.nombre %></strong>
               <span class="badge badge-ok">Entregado</span>
             </div>
             <div class="tarjeta-info">
-              <span>C.C. <%= p.cedula %></span>
+              Pedido N.° <%= p.id %> · C.C. <%= p.cedula %>
             </div>
             <div class="tarjeta-bottom">
-              <span class="total"><%= '$' + Math.round(p.total).toLocaleString('es-CO') %></span>
-              <span class="fecha"><%= (p.fecha_entregado || '').slice(0,10) %></span>
+              <span class="total"><%= mensajes.formatoMoneda(p.total) %></span>
+              <span class="fecha">Entregado: <%= mensajes.formatoFecha(p.fecha_entregado) %></span>
             </div>
           </a>
         <% }); %>

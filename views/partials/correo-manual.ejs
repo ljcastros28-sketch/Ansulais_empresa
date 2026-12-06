@@ -1,0 +1,21 @@
+<%# Correo que se envia solo con un boton (nunca automatico).
+    Recibe: id, msg {asunto, cuerpo}, accion (URL), textoBoton, enviado (texto o null). %>
+<div class="correo-manual">
+  <p class="correo-estado <%= enviado ? 'correo-estado-ok' : '' %>"><%= enviado ? '✓ ' + enviado : 'No se ha enviado este correo.' %></p>
+  <% if (pedido.correo) { %>
+    <form action="<%= accion %>" method="POST" data-texto-cargando="Enviando correo…" data-confirmar="¿Enviar este correo a <%= pedido.correo %>?<%= enviado ? ' Ya se había enviado antes.' : '' %>">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button type="submit" class="btn <%= enviado ? 'btn-secundario' : 'btn-primary' %>"><%= enviado ? 'Enviar otra vez' : textoBoton %></button>
+    </form>
+  <% } else { %>
+    <p class="ayuda">Este cliente no tiene correo registrado. Puedes escribirle por WhatsApp o llamar.</p>
+  <% } %>
+  <details class="mensaje-generado">
+    <summary>Ver el texto del correo</summary>
+    <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msg.asunto %></p>
+    <textarea readonly class="mensaje-texto mensaje-texto-grande" id="texto-<%= id %>" aria-label="Texto del correo"><%= msg.cuerpo %></textarea>
+    <div class="acciones-mensaje">
+      <button type="button" class="btn btn-secundario btn-pequeno" data-copiar="texto-<%= id %>">Copiar texto</button>
+    </div>
+  </details>
+</div>

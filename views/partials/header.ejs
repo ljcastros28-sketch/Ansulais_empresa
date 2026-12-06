@@ -4,14 +4,15 @@
    const enHistorial = ruta.startsWith('/historial');
    const enVentas = ruta.startsWith('/ventas');
 %>
+<a href="#contenido" class="saltar">Saltar al contenido</a>
 <header class="topbar">
   <a href="/pedidos" class="marca">Ansulais <span>· Pedidos</span></a>
   <% if (autenticado) { %>
-  <nav class="nav-centro">
-    <a href="/pedidos/nuevo" class="nav-item <%= enNuevo ? 'activo' : '' %>">Nuevo pedido</a>
-    <a href="/pedidos" class="nav-item <%= enPedidos ? 'activo' : '' %>">Pedidos</a>
-    <a href="/historial" class="nav-item <%= enHistorial ? 'activo' : '' %>">Historial</a>
-    <a href="/ventas" class="nav-item <%= enVentas ? 'activo' : '' %>">Ventas</a>
+  <nav class="nav-centro" aria-label="Menú principal">
+    <a href="/pedidos/nuevo" class="nav-item <%= enNuevo ? 'activo' : '' %>" <%- enNuevo ? 'aria-current="page"' : '' %>>Nuevo pedido</a>
+    <a href="/pedidos" class="nav-item <%= enPedidos ? 'activo' : '' %>" <%- enPedidos ? 'aria-current="page"' : '' %>>Pedidos</a>
+    <a href="/historial" class="nav-item <%= enHistorial ? 'activo' : '' %>" <%- enHistorial ? 'aria-current="page"' : '' %>>Historial</a>
+    <a href="/ventas" class="nav-item <%= enVentas ? 'activo' : '' %>" <%- enVentas ? 'aria-current="page"' : '' %>>Ventas</a>
   </nav>
   <div class="topbar-acciones">
     <button type="button" id="btn-instalar" class="link-btn btn-instalar" hidden>
@@ -27,7 +28,7 @@
 </header>
 
 <% if (autenticado) { %>
-<nav class="nav-inferior" aria-label="Menu principal">
+<nav class="nav-inferior" aria-label="Menú principal">
   <a href="/pedidos" class="nav-inferior-item <%= enPedidos ? 'activo' : '' %>" <%- enPedidos ? 'aria-current="page"' : '' %>>
     <span class="nav-inferior-icono"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h6"/></svg></span>
     <span>Pedidos</span>

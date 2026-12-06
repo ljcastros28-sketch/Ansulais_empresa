@@ -7,22 +7,22 @@
 <body>
   <%- include('../partials/header') %>
 
-  <main class="contenedor-detalle">
-    <a href="/historial" class="volver">&larr; Historial</a>
+  <main class="contenedor-detalle" id="contenido">
+    <a href="/historial" class="volver">&larr; Volver al historial</a>
 
     <div class="detalle-layout">
     <div class="detalle-principal">
 
     <h1><%= pedido.nombre %></h1>
-    <span class="badge badge-ok">Entregado el <%= (pedido.fecha_entregado || '').slice(0,10) %></span>
+    <span class="badge badge-ok">Entregado el <%= mensajes.formatoFecha(pedido.fecha_entregado) %></span>
 
     <section class="tarjeta-info-cliente">
-      <p><strong>Cedula:</strong> <%= pedido.cedula %></p>
-      <p><strong>Direccion:</strong> <%= pedido.direccion || '—' %></p>
+      <p><strong>Cédula:</strong> <%= pedido.cedula %></p>
+      <p><strong>Dirección:</strong> <%= pedido.direccion || '—' %></p>
       <p><strong>Correo:</strong> <%= pedido.correo || '—' %></p>
-      <p><strong>Telefono:</strong> <%= pedido.telefono %></p>
+      <p><strong>Teléfono:</strong> <%= pedido.telefono %></p>
       <p><strong>Fecha de entrega acordada:</strong> <%= mensajes.formatoFecha(pedido.fecha_entrega_acordada) || '—' %></p>
-      <p><strong>Metodo de pago:</strong> <%= mensajes.etiquetaMetodoPago(pedido.metodo_pago) %></p>
+      <p><strong>Método de pago:</strong> <%= mensajes.etiquetaMetodoPago(pedido.metodo_pago) %></p>
       <p><strong>Anticipo:</strong> <%= mensajes.formatoMoneda(pedido.anticipo) %></p>
       <p><strong>Pagado contraentrega:</strong> <%= mensajes.formatoMoneda(total - pedido.anticipo) %></p>
     </section>
@@ -38,7 +38,7 @@
           <div class="producto-item-top">
             <div>
               <strong><%= producto.descripcion %></strong>
-              <span class="producto-meta">x<%= producto.cantidad %> · <%= mensajes.formatoMoneda(producto.cantidad * producto.costo_unitario) %></span>
+              <span class="producto-meta">Cantidad: <%= producto.cantidad %> · <%= mensajes.formatoMoneda(producto.cantidad * producto.costo_unitario) %></span>
             </div>
           </div>
         </div>
@@ -54,7 +54,7 @@
     <section class="bloque-entrega">
       <h2>Mensaje de agradecimiento + recibo</h2>
       <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msgFinal.asunto %></p>
-      <textarea readonly class="mensaje-texto mensaje-texto-grande" id="msg-final"><%= msgFinal.cuerpo %></textarea>
+      <textarea readonly class="mensaje-texto mensaje-texto-grande" id="msg-final" aria-label="Texto del mensaje"><%= msgFinal.cuerpo %></textarea>
       <div class="acciones-mensaje">
         <button type="button" class="btn btn-secundario btn-pequeno" data-copiar="msg-final">Copiar texto</button>
         <% if (pedido.correo) { %>
@@ -66,14 +66,7 @@
 
     <%- include('../partials/fotos') %>
 
-    <section class="zona-peligro">
-      <h2>Zona de peligro</h2>
-      <p>Elimina este pedido de forma permanente (datos, fotos y notas). Esta accion no se puede deshacer.</p>
-      <form action="/pedidos/<%= pedido.id %>/eliminar" method="POST" data-texto-cargando="Eliminando pedido…" data-confirmar="¿Eliminar este pedido para siempre? Se perderan sus datos, fotos y notas. Esta accion no se puede deshacer.">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <button type="submit" class="btn btn-peligro">Eliminar pedido</button>
-      </form>
-    </section>
+    <%- include('../partials/eliminar-pedido') %>
 
     </div>
 

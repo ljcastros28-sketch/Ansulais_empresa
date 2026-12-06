@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
+const paginaError = require('../utils/paginaError');
 
 // Cabeceras de seguridad. La CSP solo deja cargar scripts propios (nada inline), las
 // fuentes de Google y las fotos de Cloudinary: si alguien lograra inyectar HTML, el
@@ -58,7 +59,7 @@ function tokenValido(req) {
 
 function rechazarCsrf(req, res) {
   console.warn(`[seguridad] Token CSRF invalido: ${req.method} ${req.originalUrl} desde ${req.ip}`);
-  res.status(403).send('La pagina expiro o la solicitud no es valida. Vuelve atras, recarga la pagina e intenta de nuevo.');
+  paginaError(res, 403, 'La página estuvo abierta mucho tiempo y expiró. Ábrela de nuevo e intenta otra vez.');
 }
 
 // Middleware global: expone el token a las vistas y valida todo POST que no sea multipart.

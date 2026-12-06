@@ -24,49 +24,97 @@ document.addEventListener('click', function (e) {
   }
 });
 
-// Panel de notas: en pantallas angostas se abre como panel flotante.
-(function () {
-  const panel = document.getElementById('panel-notas');
-  const overlay = document.getElementById('notas-overlay');
-  const abrir = document.getElementById('btn-notas-flotante');
-  const cerrar = document.getElementById('btn-cerrar-notas');
+// Ventanas que se abren sobre la pagina (notas en pantallas angostas, galeria de fotos).
+// Al abrir, el foco pasa adentro; se cierran con la X, tocando afuera o con Escape.
+function ventanaFlotante(ids) {
+  const panel = document.getElementById(ids.panel);
+  const overlay = document.getElementById(ids.overlay);
+  const abrir = document.getElementById(ids.abrir);
+  const cerrar = document.getElementById(ids.cerrar);
   if (!panel) return;
 
-  const abrirPanel = () => {
-    panel.classList.add('abierto');
-    if (overlay) overlay.classList.add('abierto');
-  };
-  const cerrarPanel = () => {
-    panel.classList.remove('abierto');
-    if (overlay) overlay.classList.remove('abierto');
-  };
+  function cambiar(abierto) {
+    panel.classList.toggle('abierto', abierto);
+    overlay.classList.toggle('abierto', abierto);
+    (abierto ? cerrar : abrir).focus();
+  }
 
-  if (abrir) abrir.addEventListener('click', abrirPanel);
-  if (cerrar) cerrar.addEventListener('click', cerrarPanel);
-  if (overlay) overlay.addEventListener('click', cerrarPanel);
-})();
+  abrir.addEventListener('click', () => cambiar(true));
+  cerrar.addEventListener('click', () => cambiar(false));
+  overlay.addEventListener('click', () => cambiar(false));
+  document.addEventListener('keydown', (e) => {
+    if (!panel.classList.contains('abierto')) return;
+    if (e.key === 'Escape') cambiar(false);
+    if (e.key !== 'Tab') return;
+    // El tabulador da la vuelta dentro de la ventana, sin irse a la pagina tapada.
+    const campos = [...panel.querySelectorAll('a[href], button, input:not([type="hidden"]), textarea')];
+    const [primero, ultimo] = [campos[0], campos[campos.length - 1]];
+    if (document.activeElement === (e.shiftKey ? primero : ultimo)) {
+      e.preventDefault();
+      (e.shiftKey ? ultimo : primero).focus();
+    }
+  });
+}
 
-// Galeria de fotos: la cajita abre un modal con todas las fotos del pedido.
+ventanaFlotante({ panel: 'panel-notas', overlay: 'notas-overlay', abrir: 'btn-notas-flotante', cerrar: 'btn-cerrar-notas' });
+ventanaFlotante({ panel: 'fotos-modal', overlay: 'fotos-overlay', abrir: 'btn-abrir-fotos', cerrar: 'btn-cerrar-fotos' });
+
+// Buscador y filtro por estado de las listas (Pedidos e Historial), sin recargar la pagina.
 (function () {
-  const modal = document.getElementById('fotos-modal');
-  const overlay = document.getElementById('fotos-overlay');
-  const abrir = document.getElementById('btn-abrir-fotos');
-  const cerrar = document.getElementById('btn-cerrar-fotos');
-  if (!modal) return;
+  const buscador = document.getElementById('buscador');
+  if (!buscador) return;
 
-  const abrirModal = () => {
-    modal.classList.add('abierto');
-    if (overlay) overlay.classList.add('abierto');
-  };
-  const cerrarModal = () => {
-    modal.classList.remove('abierto');
-    if (overlay) overlay.classList.remove('abierto');
-  };
+  const campo = document.getElementById('buscar');
+  const sinResultados = document.getElementById('sin-resultados');
+  const tarjetas = [...document.querySelectorAll('.tarjeta[data-buscar]')];
+  const botones = [...buscador.querySelectorAll('[data-filtro]')];
+  let estado = '';
 
-  if (abrir) abrir.addEventListener('click', abrirModal);
-  if (cerrar) cerrar.addEventListener('click', cerrarModal);
-  if (overlay) overlay.addEventListener('click', cerrarModal);
+  // Sin tildes ni mayusculas: "jose" encuentra "José".
+  const simple = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  function filtrar() {
+    const palabras = simple(campo.value).split(/\s+/).filter(Boolean);
+    let visibles = 0;
+    tarjetas.forEach((t) => {
+      const textoTarjeta = simple(t.dataset.buscar);
+      const coincide = (!estado || t.dataset.estado === estado) && palabras.every((p) => textoTarjeta.includes(p));
+      t.hidden = !coincide;
+      if (coincide) visibles++;
+    });
+    sinResultados.textContent = visibles ? '' : 'No se encontraron pedidos.';
+  }
+
+  campo.addEventListener('input', filtrar);
+  botones.forEach((boton) => boton.addEventListener('click', () => {
+    estado = boton.dataset.filtro;
+    botones.forEach((b) => {
+      b.classList.toggle('activo', b === boton);
+      b.setAttribute('aria-pressed', String(b === boton));
+    });
+    filtrar();
+  }));
+
+  // Al volver con "atras" el navegador puede conservar lo escrito en el buscador.
+  window.addEventListener('pageshow', filtrar);
 })();
+
+// Boton "Volver atras" de las paginas de error.
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('[data-volver]')) return;
+  if (history.length > 1) history.back();
+  else location.href = '/pedidos';
+});
+
+// Boton "Mostrar clave" del inicio de sesion.
+document.addEventListener('click', function (e) {
+  const boton = e.target.closest('[data-mostrar-clave]');
+  if (!boton) return;
+  const campo = document.getElementById(boton.dataset.mostrarClave);
+  const mostrar = campo.type === 'password';
+  campo.type = mostrar ? 'text' : 'password';
+  boton.textContent = mostrar ? 'Ocultar clave' : 'Mostrar clave';
+});
 
 // Grafico de ventas: tooltip al pasar el mouse o enfocar una barra.
 (function () {
@@ -164,7 +212,7 @@ if ('serviceWorker' in navigator) {
         boton.hidden = true;
       });
     } else if (esIOS) {
-      window.alert('Para instalar la app: toca el boton Compartir de Safari (el cuadrito con la flecha hacia arriba) y luego "Agregar a inicio".');
+      window.alert('Para instalar la app: toca el botón Compartir de Safari (el cuadrito con la flecha hacia arriba) y luego "Agregar a inicio".');
     }
   });
 })();
@@ -184,7 +232,7 @@ document.addEventListener('submit', function (e) {
   const aviso = document.createElement('div');
   aviso.className = 'aviso-offline';
   aviso.setAttribute('role', 'status');
-  aviso.textContent = 'Sin conexion: estas viendo la ultima copia guardada. Los cambios no se pueden guardar hasta que vuelva el internet.';
+  aviso.textContent = 'Sin conexión: estás viendo la última copia guardada. Los cambios no se pueden guardar hasta que vuelva el internet.';
   aviso.hidden = navigator.onLine;
   document.body.prepend(aviso);
 
@@ -196,7 +244,7 @@ document.addEventListener('submit', function (e) {
     if (metodo === 'POST' && !navigator.onLine) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      window.alert('No hay conexion a internet. Intenta de nuevo cuando vuelva la señal.');
+      window.alert('No hay conexión a internet. Intenta de nuevo cuando vuelva la señal.');
     }
   }, true);
 })();
@@ -238,7 +286,7 @@ document.addEventListener('submit', function (e) {
     if (textoAviso) mostrarAviso(textoAviso);
     clearTimeout(temporizadorLento);
     temporizadorLento = setTimeout(function () {
-      mostrarAviso('Esta tardando mas de lo normal… Si la app estuvo un rato sin usarse, el servidor puede tardar hasta un minuto en despertar.');
+      mostrarAviso('Está tardando más de lo normal… Si la app estuvo un rato sin usarse, el servidor puede tardar hasta un minuto en despertar.');
     }, 6000);
   }
 

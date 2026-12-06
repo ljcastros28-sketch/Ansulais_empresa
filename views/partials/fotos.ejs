@@ -10,42 +10,44 @@
       <span class="foto-tile-badge"><%= fotos.length %></span>
     <% } else { %>
       <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      <span>Fotos</span>
+      <span>Agregar</span>
     <% } %>
   </button>
 </section>
 
 <div class="fotos-overlay <%= mostrarFotos ? 'abierto' : '' %>" id="fotos-overlay"></div>
 
-<div class="fotos-modal <%= mostrarFotos ? 'abierto' : '' %>" id="fotos-modal">
+<div class="fotos-modal <%= mostrarFotos ? 'abierto' : '' %>" id="fotos-modal" role="dialog" aria-modal="true" aria-label="Fotos del pedido">
   <div class="fotos-modal-header">
     <h2>Fotos</h2>
     <button type="button" class="notas-cerrar" id="btn-cerrar-fotos" aria-label="Cerrar">✕</button>
   </div>
 
-  <div class="fotos-grid">
-    <form action="/pedidos/<%= pedido.id %>/fotos" method="POST" data-texto-cargando="Subiendo fotos…" enctype="multipart/form-data">
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <label class="foto-agregar-tile">
-        <input type="file" name="fotos" accept="image/*" multiple capture="environment" data-autoenviar>
-        <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      </label>
-    </form>
+  <form action="/pedidos/<%= pedido.id %>/fotos" method="POST" data-texto-cargando="Subiendo fotos…" enctype="multipart/form-data" class="fotos-acciones">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label class="btn btn-primary">Tomar foto
+      <input type="file" name="fotos" accept="image/*" capture="environment" class="solo-lector" data-autoenviar>
+    </label>
+    <label class="btn btn-secundario">Elegir de la galería
+      <input type="file" name="fotos" accept="image/*" multiple class="solo-lector" data-autoenviar>
+    </label>
+  </form>
 
+  <div class="fotos-grid">
     <% fotos.forEach(function(foto) { %>
       <div class="foto-item">
         <a href="<%= urlGrande(foto) %>" target="_blank" rel="noopener">
-          <img src="<%= urlChica(foto, 200) %>" alt="" loading="lazy">
+          <img src="<%= urlChica(foto, 200) %>" alt="Foto del pedido (abrir en grande)" loading="lazy">
         </a>
         <form action="/pedidos/<%= pedido.id %>/fotos/<%= foto.id %>/eliminar" method="POST" data-texto-cargando="Eliminando foto…" data-confirmar="¿Eliminar esta foto?">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button type="submit" class="btn-quitar" title="Eliminar foto">✕</button>
+          <button type="submit" class="btn-quitar" title="Eliminar foto" aria-label="Eliminar foto">✕</button>
         </form>
       </div>
     <% }); %>
   </div>
 
   <% if (fotos.length === 0) { %>
-    <p class="vacio">Todavia no hay fotos. Usa el cuadro de arriba para agregar.</p>
+    <p class="vacio">Todavía no hay fotos. Usa los botones de arriba para agregar.</p>
   <% } %>
 </div>

@@ -1,0 +1,8 @@
+<details class="zona-peligro">
+  <summary>Eliminar este pedido</summary>
+  <p>Se borra para siempre, con sus datos, fotos y notas. No se puede deshacer.</p>
+  <form action="/pedidos/<%= pedido.id %>/eliminar" method="POST" data-texto-cargando="Eliminando pedido…" data-confirmar="¿Eliminar este pedido para siempre? Se perderán sus datos, fotos y notas. Esta acción no se puede deshacer.">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button type="submit" class="btn btn-peligro">Eliminar pedido</button>
+  </form>
+</details>

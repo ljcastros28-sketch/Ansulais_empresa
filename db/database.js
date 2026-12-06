@@ -116,6 +116,16 @@ async function crearEsquema() {
     await client.execute('ALTER TABLE pedidos ADD COLUMN venta_inmediata INTEGER NOT NULL DEFAULT 0');
   }
 
+  if (!(await columnaExiste('pedidos', 'fecha_aviso_listo_enviado'))) {
+    // Antes este correo salia solo al terminar el pedido: los que ya estaban listos se
+    // marcan como avisados, para no ofrecer enviarles el mismo correo por segunda vez.
+    await client.batch([
+      'ALTER TABLE pedidos ADD COLUMN fecha_aviso_listo_enviado TEXT',
+      `UPDATE pedidos SET fecha_aviso_listo_enviado = fecha_fabricacion_finalizada
+       WHERE venta_inmediata = 0 AND correo <> ''`,
+    ], 'write');
+  }
+
   await client.execute(
     `UPDATE pedidos SET estado = 'en_fabricacion' WHERE estado IN ('activo', 'cerca_finalizacion', 'fabricacion_finalizada')`
   );

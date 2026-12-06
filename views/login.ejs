@@ -13,8 +13,9 @@
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label for="clave">Clave de acceso</label>
       <input type="password" id="clave" name="clave" autocomplete="current-password" maxlength="200" autofocus required>
+      <button type="button" class="btn btn-secundario btn-pequeno" data-mostrar-clave="clave">Mostrar clave</button>
       <% if (error) { %>
-        <p class="error"><%= error %></p>
+        <p class="error" role="alert"><%= error %></p>
       <% } %>
       <button type="submit" class="btn btn-primary btn-full">Entrar</button>
     </form>

@@ -7,75 +7,78 @@
 <body>
   <%- include('../partials/header') %>
 
-  <main class="contenedor contenedor-angosto">
+  <main class="contenedor contenedor-angosto" id="contenido">
     <h1>Nuevo pedido</h1>
+    <p class="ayuda">Los campos con * son obligatorios.</p>
 
     <% if (error) { %>
-      <p class="error"><%= error %></p>
+      <p class="error" role="alert"><%= error %></p>
     <% } %>
 
     <form action="/pedidos/nuevo" method="POST" data-texto-cargando="Guardando pedido…" class="form" id="form-pedido">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <label class="venta-inmediata">
+      <label class="casilla">
         <input type="checkbox" id="venta_inmediata" name="venta_inmediata" value="1" <%= valores && valores.venta_inmediata ? 'checked' : '' %>>
-        Venta inmediata — el cliente se lleva el pedido en el momento
+        <span>Venta inmediata <span class="ayuda-inline">(el cliente se lleva el pedido en el momento)</span></span>
       </label>
 
-      <div>
-        <label for="fecha_pedido">Fecha del pedido</label>
-        <input type="date" id="fecha_pedido" name="fecha_pedido" required max="<%= hoy %>" value="<%= valores && valores.fecha_pedido ? valores.fecha_pedido : hoy %>">
-        <p class="ayuda">Cambiala solo si estas registrando un pedido que se hizo dias atras.</p>
-      </div>
-
+      <h2>1. Cliente</h2>
       <div class="grid-2">
         <div>
-          <label for="cedula">Cedula</label>
+          <label for="nombre">Nombre completo *</label>
+          <input type="text" id="nombre" name="nombre" autocomplete="off" required value="<%= valores ? valores.nombre : '' %>">
+        </div>
+        <div>
+          <label for="cedula">Cédula *</label>
           <input type="text" id="cedula" name="cedula" inputmode="numeric" autocomplete="off" required value="<%= valores ? valores.cedula : '' %>">
         </div>
         <div>
-          <label for="nombre">Nombre completo</label>
-          <input type="text" id="nombre" name="nombre" required value="<%= valores ? valores.nombre : '' %>">
-        </div>
-      </div>
-
-      <label for="direccion">Direccion</label>
-      <input type="text" id="direccion" name="direccion" value="<%= valores ? valores.direccion : '' %>">
-
-      <div class="grid-2">
-        <div>
-          <label for="correo">Correo</label>
-          <input type="email" id="correo" name="correo" inputmode="email" autocomplete="off" autocapitalize="off" value="<%= valores ? valores.correo : '' %>">
-        </div>
-        <div>
-          <label for="telefono">Telefono (WhatsApp)</label>
+          <label for="telefono">Teléfono (WhatsApp) *</label>
           <input type="tel" id="telefono" name="telefono" inputmode="tel" autocomplete="off" required placeholder="Ej: 3001234567" value="<%= valores ? valores.telefono : '' %>">
         </div>
-      </div>
-
-      <div id="campo-fecha-entrega">
-        <label for="fecha_entrega_aproximada">Fecha aproximada de entrega (referencial, se ajusta luego)</label>
-        <input type="date" id="fecha_entrega_aproximada" name="fecha_entrega_aproximada" value="<%= valores ? valores.fecha_entrega_aproximada : '' %>">
-      </div>
-
-      <h2>Productos</h2>
-      <div id="lista-productos"></div>
-
-      <button type="button" id="btn-agregar-producto" class="btn btn-secundario">+ Agregar producto</button>
-
-      <div class="grid-2">
-        <div id="campo-anticipo">
-          <label for="anticipo">Anticipo recibido</label>
-          <input type="number" id="anticipo" name="anticipo" min="0" step="0.01" inputmode="decimal" value="<%= valores ? valores.anticipo : '0' %>">
-        </div>
         <div>
-          <label for="metodo_pago">Metodo de pago</label>
+          <label for="correo">Correo</label>
+          <input type="email" id="correo" name="correo" inputmode="email" autocomplete="off" autocapitalize="off" placeholder="Ej: nombre@gmail.com" value="<%= valores ? valores.correo : '' %>">
+        </div>
+      </div>
+      <div>
+        <label for="direccion">Dirección</label>
+        <input type="text" id="direccion" name="direccion" autocomplete="off" value="<%= valores ? valores.direccion : '' %>">
+      </div>
+
+      <h2>2. Productos</h2>
+      <div id="lista-productos" data-productos="<%= JSON.stringify(productosPrevios) %>"></div>
+      <button type="button" id="btn-agregar-producto" class="btn btn-secundario">+ Agregar otro producto</button>
+
+      <h2>3. Fechas</h2>
+      <div class="grid-2">
+        <div>
+          <label for="fecha_pedido">Fecha del pedido *</label>
+          <input type="date" id="fecha_pedido" name="fecha_pedido" required max="<%= hoy %>" aria-describedby="ayuda-fecha-pedido" value="<%= valores && valores.fecha_pedido ? valores.fecha_pedido : hoy %>">
+          <p class="ayuda" id="ayuda-fecha-pedido">Cámbiala solo si el pedido se hizo días atrás.</p>
+        </div>
+        <div id="campo-fecha-entrega">
+          <label for="fecha_entrega_aproximada">Entrega aproximada</label>
+          <input type="date" id="fecha_entrega_aproximada" name="fecha_entrega_aproximada" aria-describedby="ayuda-fecha-entrega" value="<%= valores ? valores.fecha_entrega_aproximada : '' %>">
+          <p class="ayuda" id="ayuda-fecha-entrega">La fecha exacta se acuerda después.</p>
+        </div>
+      </div>
+
+      <h2>4. Pago</h2>
+      <div class="grid-2">
+        <div>
+          <label for="metodo_pago">Método de pago</label>
           <select id="metodo_pago" name="metodo_pago" required>
             <% const metodoSeleccionado = valores ? valores.metodo_pago : 'efectivo'; %>
             <option value="efectivo" <%= metodoSeleccionado === 'efectivo' ? 'selected' : '' %>>Efectivo</option>
-            <option value="tarjeta" <%= metodoSeleccionado === 'tarjeta' ? 'selected' : '' %>>Tarjeta de credito</option>
+            <option value="tarjeta" <%= metodoSeleccionado === 'tarjeta' ? 'selected' : '' %>>Tarjeta de crédito</option>
             <option value="transferencia" <%= metodoSeleccionado === 'transferencia' ? 'selected' : '' %>>Transferencia</option>
             <option value="addi" <%= metodoSeleccionado === 'addi' ? 'selected' : '' %>>Addi</option>
           </select>
+        </div>
+        <div id="campo-anticipo">
+          <label for="anticipo">Anticipo recibido ($)</label>
+          <input type="text" id="anticipo" name="anticipo" inputmode="numeric" autocomplete="off" data-dinero placeholder="0" value="<%= valores ? valores.anticipo : '' %>">
         </div>
       </div>
 
@@ -85,26 +88,34 @@
       </div>
 
       <div class="total-box" id="caja-saldo">
-        <span>Saldo pendiente (contraentrega)</span>
+        <span>Falta por pagar (contraentrega)</span>
         <strong id="saldo-pendiente">$0</strong>
       </div>
 
-      <label class="venta-inmediata" id="campo-enviar-correo">
-        <input type="checkbox" id="enviar_correo" name="enviar_correo" value="1" <%= !valores || valores.enviar_correo ? 'checked' : '' %>>
-        <span>Enviar correo al cliente <span class="ayuda-inline" id="texto-enviar-correo">(confirmacion del pedido)</span></span>
+      <h2>5. Correo al cliente</h2>
+      <label class="casilla" id="campo-enviar-correo">
+        <input type="checkbox" id="enviar_correo" name="enviar_correo" value="1" aria-describedby="ayuda-enviar-correo" <%= valores && valores.enviar_correo ? 'checked' : '' %>>
+        <span id="texto-enviar-correo">Enviar al cliente el correo de confirmación del pedido</span>
       </label>
+      <p class="ayuda" id="ayuda-enviar-correo"></p>
 
-      <button type="submit" class="btn btn-primary btn-full" id="btn-guardar-pedido">Guardar pedido</button>
+      <button type="submit" class="btn btn-primary btn-full btn-grande" id="btn-guardar-pedido">Guardar pedido</button>
     </form>
   </main>
 
   <template id="plantilla-producto">
-    <div class="fila-producto">
-      <input type="text" name="descripcion" placeholder="Descripcion" required>
-      <input type="number" name="cantidad" placeholder="Cant." min="1" value="1" inputmode="numeric" required>
-      <input type="number" name="costo" placeholder="Costo c/u" min="0" step="0.01" inputmode="decimal" required>
-      <span class="subtotal">$0</span>
-      <button type="button" class="btn-quitar" title="Quitar">✕</button>
+    <div class="fila-producto" role="group" aria-label="Producto">
+      <label class="campo-desc">Descripción *
+        <input type="text" name="descripcion" placeholder="Ej: Sofá en L gris" autocomplete="off" required>
+      </label>
+      <label class="campo-cant">Cantidad *
+        <input type="number" name="cantidad" min="1" value="1" inputmode="numeric" required>
+      </label>
+      <label class="campo-costo">Precio de cada uno ($) *
+        <input type="text" name="costo" placeholder="Ej: 1.200.000" inputmode="numeric" autocomplete="off" data-dinero required>
+      </label>
+      <span class="campo-subtotal">Subtotal: <strong class="subtotal">$0</strong></span>
+      <button type="button" class="btn btn-texto btn-pequeno btn-quitar-producto">Quitar</button>
     </div>
   </template>
 

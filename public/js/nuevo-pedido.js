@@ -1,4 +1,5 @@
 (function () {
+  const formulario = document.getElementById('form-pedido');
   const lista = document.getElementById('lista-productos');
   const plantilla = document.getElementById('plantilla-producto');
   const btnAgregar = document.getElementById('btn-agregar-producto');
@@ -11,73 +12,111 @@
   const campoFechaEntrega = document.getElementById('campo-fecha-entrega');
   const btnGuardar = document.getElementById('btn-guardar-pedido');
   const correoInput = document.getElementById('correo');
+  const enviarCorreoInput = document.getElementById('enviar_correo');
   const campoEnviarCorreo = document.getElementById('campo-enviar-correo');
   const textoEnviarCorreo = document.getElementById('texto-enviar-correo');
+  const ayudaEnviarCorreo = document.getElementById('ayuda-enviar-correo');
 
-  function formatoMoneda(valor) {
-    return '$' + Math.round(valor || 0).toLocaleString('es-CO');
+  // ---------- Dinero: se escriben solo numeros y los puntos de miles salen solos ----------
+  const soloDigitos = (t) => t.replace(/\D/g, '');
+  const conPuntos = (digitos) => digitos.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
+  const valorDinero = (campo) => Number(soloDigitos(campo.value)) || 0;
+  const formatoMoneda = (valor) => (valor < 0 ? '-$' : '$') + conPuntos(String(Math.abs(Math.round(valor))));
+
+  function formatearDinero(campo, tipoCambio) {
+    // El cursor se deja junto al mismo digito, para poder corregir en la mitad del numero.
+    const digitosDespues = soloDigitos(campo.value.slice(campo.selectionStart)).length;
+    campo.value = conPuntos(soloDigitos(campo.value).slice(0, 10));
+    let pos = campo.value.length;
+    for (let faltan = digitosDespues; faltan > 0 && pos > 0; pos--) {
+      if (campo.value[pos - 1] !== '.') faltan--;
+    }
+    // Nunca justo despues de un punto: ahi la tecla de borrar solo quitaria el punto.
+    // (Con "Suprimir" es al reves: se salta el punto para poder seguir borrando.)
+    if (campo.value[pos - 1] === '.' && tipoCambio !== 'deleteContentForward') pos--;
+    campo.setSelectionRange(pos, pos);
   }
 
-  function recalcularFila(fila) {
-    const cantidad = parseFloat(fila.querySelector('[name="cantidad"]').value) || 0;
-    const costo = parseFloat(fila.querySelector('[name="costo"]').value) || 0;
-    fila.querySelector('.subtotal').textContent = formatoMoneda(cantidad * costo);
-  }
-
-  function recalcularTotal() {
+  function recalcular() {
     let total = 0;
     lista.querySelectorAll('.fila-producto').forEach((fila) => {
-      const cantidad = parseFloat(fila.querySelector('[name="cantidad"]').value) || 0;
-      const costo = parseFloat(fila.querySelector('[name="costo"]').value) || 0;
-      total += cantidad * costo;
+      const cantidad = parseInt(fila.querySelector('[name="cantidad"]').value, 10) || 0;
+      const subtotal = cantidad * valorDinero(fila.querySelector('[name="costo"]'));
+      fila.querySelector('.subtotal').textContent = formatoMoneda(subtotal);
+      total += subtotal;
     });
     totalPedidoEl.textContent = formatoMoneda(total);
+    saldoPendienteEl.textContent = formatoMoneda(total - valorDinero(anticipoInput));
+  }
 
-    const anticipo = parseFloat(anticipoInput.value) || 0;
-    saldoPendienteEl.textContent = formatoMoneda(total - anticipo);
+  // ---------- Casilla del correo: siempre visible; sin correo del cliente no se puede marcar ----------
+  function actualizarOpcionCorreo() {
+    const correo = correoInput.value.trim();
+    enviarCorreoInput.disabled = !correo;
+    if (!correo) enviarCorreoInput.checked = false;
+    campoEnviarCorreo.classList.toggle('casilla-inactiva', !correo);
+
+    if (!correo) ayudaEnviarCorreo.textContent = 'Para poder marcarla, escribe el correo del cliente en la parte 1.';
+    else if (enviarCorreoInput.checked) ayudaEnviarCorreo.textContent = `Al guardar, se enviará a ${correo}.`;
+    else ayudaEnviarCorreo.textContent = 'Sin marcar: no se envía ningún correo.';
   }
 
   function actualizarVentaInmediata() {
     const esInmediata = ventaInmediataInput.checked;
-    campoAnticipo.style.display = esInmediata ? 'none' : '';
-    cajaSaldo.style.display = esInmediata ? 'none' : '';
-    campoFechaEntrega.style.display = esInmediata ? 'none' : '';
+    campoAnticipo.hidden = esInmediata;
+    cajaSaldo.hidden = esInmediata;
+    campoFechaEntrega.hidden = esInmediata;
     btnGuardar.textContent = esInmediata ? 'Registrar venta' : 'Guardar pedido';
-    textoEnviarCorreo.textContent = esInmediata ? '(agradecimiento y recibo de la venta)' : '(confirmacion del pedido)';
+    textoEnviarCorreo.textContent = esInmediata
+      ? 'Enviar al cliente el correo con el recibo de la venta'
+      : 'Enviar al cliente el correo de confirmación del pedido';
   }
 
-  // La opcion de enviar correo solo tiene sentido si el cliente dejo un correo.
-  function actualizarOpcionCorreo() {
-    campoEnviarCorreo.hidden = !correoInput.value.trim();
+  function refrescar() {
+    recalcular();
+    actualizarVentaInmediata();
+    actualizarOpcionCorreo();
   }
 
-  function agregarFila() {
-    const nodo = plantilla.content.cloneNode(true);
-    const fila = nodo.querySelector('.fila-producto');
+  // Con un solo producto no hay nada que quitar.
+  function actualizarBotonesQuitar() {
+    lista.classList.toggle('un-solo-producto', lista.children.length === 1);
+  }
+
+  function agregarFila(datos) {
+    const fila = plantilla.content.cloneNode(true).querySelector('.fila-producto');
+    if (datos) {
+      fila.querySelector('[name="descripcion"]').value = datos.descripcion;
+      fila.querySelector('[name="cantidad"]').value = datos.cantidad;
+      fila.querySelector('[name="costo"]').value = conPuntos(soloDigitos(datos.costo));
+    }
     lista.appendChild(fila);
-    recalcularFila(fila);
+    actualizarBotonesQuitar();
+    return fila;
   }
 
-  lista.addEventListener('input', (e) => {
-    const fila = e.target.closest('.fila-producto');
-    if (!fila) return;
-    recalcularFila(fila);
-    recalcularTotal();
+  formulario.addEventListener('input', (e) => {
+    if (e.target.matches('[data-dinero]')) formatearDinero(e.target, e.inputType);
+    refrescar();
   });
 
   lista.addEventListener('click', (e) => {
-    const btnQuitar = e.target.closest('.btn-quitar');
+    const btnQuitar = e.target.closest('.btn-quitar-producto');
     if (!btnQuitar) return;
     btnQuitar.closest('.fila-producto').remove();
-    recalcularTotal();
+    actualizarBotonesQuitar();
+    recalcular();
+    btnAgregar.focus();
   });
 
-  btnAgregar.addEventListener('click', agregarFila);
-  anticipoInput.addEventListener('input', recalcularTotal);
-  ventaInmediataInput.addEventListener('change', actualizarVentaInmediata);
-  correoInput.addEventListener('input', actualizarOpcionCorreo);
+  btnAgregar.addEventListener('click', () => agregarFila().querySelector('input').focus());
 
-  agregarFila();
-  actualizarVentaInmediata();
-  actualizarOpcionCorreo();
+  // Si el servidor devolvio el formulario con un error, se recuperan los productos escritos.
+  const previos = JSON.parse(lista.dataset.productos);
+  if (previos.length) previos.forEach((p) => agregarFila(p));
+  else agregarFila();
+
+  refrescar();
+  // Al volver con "atras" el navegador repone los campos despues de correr este script.
+  window.addEventListener('pageshow', refrescar);
 })();

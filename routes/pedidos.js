@@ -7,6 +7,7 @@ const db = require('../db/database');
 const mensajes = require('../utils/mensajes');
 const { enviarCorreo } = require('../utils/email');
 const asyncHandler = require('../utils/asyncHandler');
+const paginaError = require('../utils/paginaError');
 const almacenFotos = require('../utils/almacenFotos');
 const { generarTiquetePedidoPng } = require('../utils/ticketPedido');
 const { verificarCsrf } = require('../middleware/seguridad');
@@ -79,6 +80,37 @@ async function intentarEnviarCorreo(pedido, msg, attachments) {
   }
 }
 
+// Envio pedido por el usuario con un boton: espera la respuesta de Brevo para poder decir
+// en pantalla si salio o no. Devuelve 'enviado' o el motivo por el que no se envio.
+async function enviarCorreoManual(pedido, msg) {
+  if (!pedido.correo) return 'sin_correo';
+  try {
+    const resultado = await enviarCorreo({ to: pedido.correo, subject: msg.asunto, body: msg.cuerpo });
+    return resultado.enviado ? 'enviado' : 'correo_fallido';
+  } catch (err) {
+    console.error(`No se pudo enviar el correo del pedido ${pedido.id}:`, err.message);
+    return 'correo_fallido';
+  }
+}
+
+// Mensajes que se muestran arriba en el detalle despues de una accion (?aviso=clave).
+const AVISOS = {
+  creado: { tipo: 'ok', texto: 'Pedido guardado. No se envió ningún correo al cliente.' },
+  creado_con_correo: { tipo: 'ok', texto: 'Pedido guardado. El correo de confirmación se está enviando al cliente.' },
+  confirmacion_enviada: { tipo: 'ok', texto: 'Correo de confirmación enviado al cliente.' },
+  listo_enviado: { tipo: 'ok', texto: 'Correo de "pedido listo" enviado al cliente.' },
+  recordatorio_enviado: { tipo: 'ok', texto: 'Recordatorio de entrega enviado al cliente.' },
+  en_ruta_enviado: { tipo: 'ok', texto: 'Pedido marcado en ruta. Se envió el correo al cliente.' },
+  en_ruta: { tipo: 'ok', texto: 'Pedido marcado en ruta. No se envió ningún correo.' },
+  notas_guardadas: { tipo: 'ok', texto: 'Notas guardadas.' },
+  sin_correo: { tipo: 'error', texto: 'Este cliente no tiene correo registrado. Puedes escribirle por WhatsApp.' },
+  correo_fallido: { tipo: 'error', texto: 'No se pudo enviar el correo. Intenta de nuevo o escríbele al cliente por WhatsApp.' },
+};
+
+function obtenerAviso(clave) {
+  return typeof clave === 'string' && Object.hasOwn(AVISOS, clave) ? AVISOS[clave] : null;
+}
+
 // Ejecuta una tarea (tipicamente enviar un correo) sin hacer esperar a la pantalla: el
 // envio a Brevo tarda de medio segundo a varios, y el usuario no necesita esperarlo.
 function enSegundoPlano(tarea) {
@@ -116,11 +148,18 @@ router.get('/pedidos', asyncHandler(async (req, res) => {
 
 // ---------- Formulario nuevo pedido ----------
 router.get('/pedidos/nuevo', (req, res) => {
-  res.render('pedidos/nuevo', { error: null, valores: null, hoy: hoyEnTienda() });
+  res.render('pedidos/nuevo', { error: null, valores: null, productosPrevios: [], hoy: hoyEnTienda() });
 });
 
 function renderNuevoConError(res, error, valores) {
-  return res.render('pedidos/nuevo', { error, valores, hoy: hoyEnTienda() });
+  // Los productos ya escritos se devuelven al formulario, para no tener que repetirlos.
+  const [cantidades, costos] = [valores.cantidad, valores.costo].map((v) => [].concat(v || []));
+  const productosPrevios = [].concat(valores.descripcion || []).map((desc, i) => ({
+    descripcion: texto(desc, 500),
+    cantidad: texto(cantidades[i], 10),
+    costo: texto(costos[i], 20),
+  }));
+  return res.render('pedidos/nuevo', { error, valores, productosPrevios, hoy: hoyEnTienda() });
 }
 
 const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia', 'addi'];
@@ -130,6 +169,15 @@ const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia', 'addi'];
 function texto(valor, max = 200) {
   if (Array.isArray(valor)) valor = valor[0];
   return typeof valor === 'string' ? valor.trim().slice(0, max) : '';
+}
+
+// El formulario muestra los valores con puntos de miles ("1.200.000"). Tambien se acepta
+// el numero simple ("1200000" o "1200000.50"). Cualquier otra cosa es invalida (NaN).
+function dinero(valor) {
+  const t = texto(valor, 20);
+  if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, ''));
+  if (/^\d+(\.\d{1,2})?$/.test(t)) return Number(t);
+  return NaN;
 }
 
 const FECHA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
@@ -148,18 +196,22 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
   cantidad = [].concat(cantidad || []);
   costo = [].concat(costo || []);
 
+  // Las filas totalmente vacias se ignoran; una fila a medias es un error (si se
+  // descartara en silencio, el pedido quedaria guardado sin ese producto).
   const productos = descripcion
     .map((desc, i) => ({
       descripcion: texto(desc, 500),
       cantidad: parseInt(cantidad[i], 10),
-      costo_unitario: parseFloat(costo[i]),
+      costo_unitario: dinero(costo[i]),
     }))
-    .filter(
-      (p) =>
-        p.descripcion &&
-        Number.isInteger(p.cantidad) && p.cantidad > 0 && p.cantidad <= 100000 &&
-        Number.isFinite(p.costo_unitario) && p.costo_unitario >= 0 && p.costo_unitario <= 1e10
-    );
+    .filter((p) => p.descripcion || Number.isFinite(p.costo_unitario));
+
+  const hayProductoInvalido = productos.some(
+    (p) =>
+      !p.descripcion ||
+      !(Number.isInteger(p.cantidad) && p.cantidad > 0 && p.cantidad <= 100000) ||
+      !(Number.isFinite(p.costo_unitario) && p.costo_unitario <= 1e10)
+  );
 
   const metodoPago = METODOS_PAGO.includes(req.body.metodo_pago) ? req.body.metodo_pago : 'efectivo';
   const ventaInmediata = req.body.venta_inmediata === '1';
@@ -168,31 +220,35 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
   const fechaPedido = texto(req.body.fecha_pedido, 10) || hoy;
 
   if (!cedula || !nombre || !telefono) {
-    return renderNuevoConError(res, 'Cedula, nombre y telefono son obligatorios.', req.body);
+    return renderNuevoConError(res, 'La cédula, el nombre y el teléfono son obligatorios.', req.body);
   }
 
   if (correo && !CORREO_VALIDO.test(correo)) {
-    return renderNuevoConError(res, 'El correo no tiene un formato valido.', req.body);
+    return renderNuevoConError(res, 'El correo no está bien escrito. Ejemplo: nombre@gmail.com', req.body);
   }
 
   if (!FECHA_VALIDA.test(fechaPedido) || fechaPedido > hoy || fechaPedido < '2015-01-01') {
-    return renderNuevoConError(res, 'La fecha del pedido no es valida (no puede ser una fecha futura).', req.body);
+    return renderNuevoConError(res, 'La fecha del pedido no es válida (no puede ser una fecha futura).', req.body);
   }
 
   if (fechaAproximada && !FECHA_VALIDA.test(fechaAproximada)) {
-    return renderNuevoConError(res, 'La fecha de entrega no es valida.', req.body);
+    return renderNuevoConError(res, 'La fecha de entrega no es válida.', req.body);
   }
 
   if (productos.length > 200) {
     return renderNuevoConError(res, 'Demasiados productos en un solo pedido.', req.body);
   }
 
-  if (productos.length === 0) {
-    return renderNuevoConError(res, 'Agrega al menos un producto valido (descripcion, cantidad y costo).', req.body);
+  if (productos.length === 0 || hayProductoInvalido) {
+    return renderNuevoConError(res, 'Revisa los productos: cada uno necesita descripción, cantidad y precio.', req.body);
+  }
+
+  const anticipoIngresado = texto(req.body.anticipo, 20) ? dinero(req.body.anticipo) : 0;
+  if (!ventaInmediata && !Number.isFinite(anticipoIngresado)) {
+    return renderNuevoConError(res, 'El anticipo no es un valor válido.', req.body);
   }
 
   const totalPedido = productos.reduce((suma, p) => suma + p.cantidad * p.costo_unitario, 0);
-  const anticipoIngresado = parseFloat(texto(req.body.anticipo, 20)) || 0;
   const anticipo = ventaInmediata ? totalPedido : Math.min(Math.max(anticipoIngresado, 0), totalPedido);
 
   // Pedido de hoy: se guarda la hora exacta, como siempre. Pedido de dias atras: se guarda
@@ -265,7 +321,7 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
     });
   }
 
-  res.redirect(`/pedidos/${pedidoId}?mostrarConfirmacion=1`);
+  res.redirect(`/pedidos/${pedidoId}?aviso=${enviarCorreoCliente && correo ? 'creado_con_correo' : 'creado'}`);
 }));
 
 // ---------- Detalle de un pedido ----------
@@ -274,7 +330,7 @@ router.get('/pedidos/:id', asyncHandler(async (req, res) => {
     obtenerPedidoConProductos(req.params.id),
     obtenerFotos(req.params.id),
   ]);
-  if (!datos) return res.status(404).send('Pedido no encontrado');
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
   if (datos.pedido.archivado) return res.redirect(`/historial/${datos.pedido.id}`);
 
   const { pedido, productos } = datos;
@@ -288,22 +344,29 @@ router.get('/pedidos/:id', asyncHandler(async (req, res) => {
     almacenFotos,
     mostrarFotos: req.query.mostrarFotos === '1',
     mensajes,
-    mostrarConfirmacion: req.query.mostrarConfirmacion === '1',
-    mostrarTodosFinalizados: req.query.mostrarTodosFinalizados === '1',
-    mostrarRecordatorio: req.query.mostrarRecordatorio === '1',
-    recordatorioEnviado: req.query.recordatorioEnviado === '1',
-    recordatorioError: req.query.recordatorioError || null,
-    enRutaEnviado: req.query.enRutaEnviado === '1',
-    enRutaError: req.query.enRutaError || null,
+    aviso: obtenerAviso(req.query.aviso),
   });
+}));
+
+// ---------- Enviar la confirmacion despues de creado el pedido (si no se marco la casilla) ----------
+router.post('/pedidos/:id/confirmacion/enviar', asyncHandler(async (req, res) => {
+  const datos = await obtenerPedidoConProductos(req.params.id);
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
+  if (datos.pedido.archivado) return paginaError(res, 400, 'Este pedido ya fue entregado.');
+
+  const resultado = await enviarCorreoManual(datos.pedido, mensajes.mensajeConfirmacionPedido(datos.pedido, datos.productos));
+  if (resultado !== 'enviado') return res.redirect(`/pedidos/${req.params.id}?aviso=${resultado}`);
+
+  await db.run('UPDATE pedidos SET correo_confirmacion_enviado = 1 WHERE id = ?', [req.params.id]);
+  res.redirect(`/pedidos/${req.params.id}?aviso=confirmacion_enviada`);
 }));
 
 // ---------- Tiquete de trabajo para el taller (imagen PNG, sin precios) ----------
 router.get('/pedidos/:id/tiquete', asyncHandler(async (req, res) => {
   const datos = await obtenerPedidoConProductos(req.params.id);
-  if (!datos) return res.status(404).send('Pedido no encontrado');
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
   if (datos.pedido.venta_inmediata) {
-    return res.status(400).send('Este pedido fue venta inmediata, no tiene tiquete de taller.');
+    return paginaError(res, 400, 'Este pedido fue venta inmediata, no tiene tiquete de taller.');
   }
 
   const png = await generarTiquetePedidoPng(datos);
@@ -315,16 +378,16 @@ router.get('/pedidos/:id/tiquete', asyncHandler(async (req, res) => {
 // ---------- Notas internas (caracteristicas especiales, novedades con el cliente, etc.) ----------
 router.post('/pedidos/:id/notas', asyncHandler(async (req, res) => {
   const pedido = await db.queryOne('SELECT id, archivado FROM pedidos WHERE id = ?', [req.params.id]);
-  if (!pedido) return res.status(404).send('Pedido no encontrado');
+  if (!pedido) return paginaError(res, 404, 'Pedido no encontrado');
 
   await db.run('UPDATE pedidos SET notas = ? WHERE id = ?', [texto(req.body.notas, 10000), req.params.id]);
-  res.redirect(pedido.archivado ? `/historial/${req.params.id}` : `/pedidos/${req.params.id}`);
+  res.redirect(pedido.archivado ? `/historial/${req.params.id}` : `/pedidos/${req.params.id}?aviso=notas_guardadas`);
 }));
 
 // ---------- Eliminar un pedido definitivamente (no se puede deshacer) ----------
 router.post('/pedidos/:id/eliminar', asyncHandler(async (req, res) => {
   const pedido = await db.queryOne('SELECT id FROM pedidos WHERE id = ?', [req.params.id]);
-  if (!pedido) return res.status(404).send('Pedido no encontrado');
+  if (!pedido) return paginaError(res, 404, 'Pedido no encontrado');
 
   const fotos = await db.query('SELECT nombre_archivo, url FROM fotos WHERE pedido_id = ?', [req.params.id]);
   for (const foto of fotos) {
@@ -344,15 +407,15 @@ router.post('/pedidos/:id/eliminar', asyncHandler(async (req, res) => {
 router.post('/pedidos/:id/productos/:productoId/estado', asyncHandler(async (req, res) => {
   const { estado } = req.body;
   if (!['en_fabricacion', 'finalizado'].includes(estado)) {
-    return res.status(400).send('Estado invalido');
+    return paginaError(res, 400, 'Estado invalido');
   }
 
   const [datos, producto] = await Promise.all([
     obtenerPedidoConProductos(req.params.id),
     db.queryOne('SELECT id FROM productos WHERE id = ? AND pedido_id = ?', [req.params.productoId, req.params.id]),
   ]);
-  if (!datos) return res.status(404).send('Pedido no encontrado');
-  if (!producto) return res.status(404).send('Producto no encontrado');
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
+  if (!producto) return paginaError(res, 404, 'Producto no encontrado');
 
   // El cambio y la relectura de los productos van en un solo viaje a la base de datos.
   const fechaFinalizado = estado === 'finalizado' ? new Date().toISOString() : null;
@@ -362,106 +425,111 @@ router.post('/pedidos/:id/productos/:productoId/estado', asyncHandler(async (req
     ['SELECT estado FROM productos WHERE pedido_id = ?', [req.params.id]],
   ]);
 
-  let query = '';
+  let seccion = 'fabricacion';
 
+  // Marcar productos nunca le escribe al cliente. Cuando TODO el pedido esta listo, en
+  // pantalla aparece la opcion de enviarle el correo (ver /aviso-listo/enviar).
   if (estado === 'finalizado') {
-    // Al cliente no se le escribe por cada producto: solo cuando TODO el pedido esta listo.
     if (todosFinalizados(productosActualizados) && !datos.pedido.fecha_fabricacion_finalizada) {
-      const fechaListo = new Date().toISOString();
-      await db.run('UPDATE pedidos SET fecha_fabricacion_finalizada = ? WHERE id = ?', [fechaListo, req.params.id]);
-      const pedidoActualizado = { ...datos.pedido, fecha_fabricacion_finalizada: fechaListo };
-      enSegundoPlano(() => intentarEnviarCorreo(pedidoActualizado, mensajes.mensajeTodosFinalizados(pedidoActualizado)));
-      query = '?mostrarTodosFinalizados=1';
+      await db.run('UPDATE pedidos SET fecha_fabricacion_finalizada = ? WHERE id = ?', [new Date().toISOString(), req.params.id]);
+      seccion = 'avisar';
     }
   } else if (datos.pedido.fecha_fabricacion_finalizada) {
     // Se reabrio un producto que ya estaba todo finalizado: ya no aplica hasta que vuelvan a terminarlo.
     await db.run('UPDATE pedidos SET fecha_fabricacion_finalizada = NULL WHERE id = ?', [req.params.id]);
   }
 
-  res.redirect(`/pedidos/${req.params.id}${query}`);
+  res.redirect(`/pedidos/${req.params.id}#${seccion}`);
+}));
+
+// ---------- Enviar el correo "tu pedido esta listo" (solo con el boton, nunca automatico) ----------
+router.post('/pedidos/:id/aviso-listo/enviar', asyncHandler(async (req, res) => {
+  const datos = await obtenerPedidoConProductos(req.params.id);
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
+  if (datos.pedido.archivado) return paginaError(res, 400, 'Este pedido ya fue entregado.');
+  if (!datos.pedido.fecha_fabricacion_finalizada || !todosFinalizados(datos.productos)) {
+    return paginaError(res, 400, 'Todavía hay productos en fabricación. No se envió ningún correo.');
+  }
+
+  const resultado = await enviarCorreoManual(datos.pedido, mensajes.mensajeTodosFinalizados(datos.pedido));
+  if (resultado !== 'enviado') return res.redirect(`/pedidos/${req.params.id}?aviso=${resultado}`);
+
+  await db.run('UPDATE pedidos SET fecha_aviso_listo_enviado = ? WHERE id = ?', [new Date().toISOString(), req.params.id]);
+  res.redirect(`/pedidos/${req.params.id}?aviso=listo_enviado`);
 }));
 
 // ---------- Fecha de entrega acordada ----------
 router.post('/pedidos/:id/fecha-entrega', asyncHandler(async (req, res) => {
   const datos = await obtenerPedidoConProductos(req.params.id);
-  if (!datos) return res.status(404).send('Pedido no encontrado');
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
   if (!datos.pedido.fecha_fabricacion_finalizada) {
-    return res.status(400).send('Todos los productos deben estar finalizados antes de fijar la fecha de entrega.');
+    return paginaError(res, 400, 'Todos los productos deben estar finalizados antes de fijar la fecha de entrega.');
   }
 
   const fecha_entrega = texto(req.body.fecha_entrega, 10);
-  if (!FECHA_VALIDA.test(fecha_entrega)) return res.status(400).send('Fecha invalida');
+  if (!FECHA_VALIDA.test(fecha_entrega)) return paginaError(res, 400, 'Fecha invalida');
 
-  await db.run('UPDATE pedidos SET fecha_entrega_acordada = ? WHERE id = ?', [fecha_entrega, req.params.id]);
-  res.redirect(`/pedidos/${req.params.id}?mostrarRecordatorio=1`);
+  // Si cambia la fecha, el recordatorio enviado antes ya no vale: queda pendiente de nuevo.
+  const recordatorio = fecha_entrega === datos.pedido.fecha_entrega_acordada ? datos.pedido.fecha_recordatorio_enviado : null;
+  await db.run(
+    'UPDATE pedidos SET fecha_entrega_acordada = ?, fecha_recordatorio_enviado = ? WHERE id = ?',
+    [fecha_entrega, recordatorio, req.params.id]
+  );
+  res.redirect(`/pedidos/${req.params.id}#entrega`);
 }));
 
 // ---------- Enviar el recordatorio (un clic, envio real, sin copiar/pegar) ----------
 router.post('/pedidos/:id/recordatorio/enviar', asyncHandler(async (req, res) => {
   const datos = await obtenerPedidoConProductos(req.params.id);
-  if (!datos) return res.status(404).send('Pedido no encontrado');
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
   if (!datos.pedido.fecha_entrega_acordada) {
-    return res.status(400).send('Falta fijar la fecha de entrega antes de enviar el recordatorio.');
-  }
-  if (!datos.pedido.correo) {
-    return res.redirect(`/pedidos/${req.params.id}?recordatorioError=sin_correo`);
+    return paginaError(res, 400, 'Falta fijar la fecha de entrega antes de enviar el recordatorio.');
   }
 
-  const msg = mensajes.mensajeRecordatorioEntrega(datos.pedido);
-  let resultado;
-  try {
-    resultado = await enviarCorreo({ to: datos.pedido.correo, subject: msg.asunto, body: msg.cuerpo });
-  } catch (err) {
-    console.error('No se pudo enviar el recordatorio:', err.message);
-    return res.redirect(`/pedidos/${req.params.id}?recordatorioError=envio_fallido`);
-  }
-
-  if (!resultado.enviado) {
-    return res.redirect(`/pedidos/${req.params.id}?recordatorioError=no_configurado`);
-  }
+  const resultado = await enviarCorreoManual(datos.pedido, mensajes.mensajeRecordatorioEntrega(datos.pedido));
+  if (resultado !== 'enviado') return res.redirect(`/pedidos/${req.params.id}?aviso=${resultado}`);
 
   await db.run('UPDATE pedidos SET fecha_recordatorio_enviado = ? WHERE id = ?', [new Date().toISOString(), req.params.id]);
-  res.redirect(`/pedidos/${req.params.id}?recordatorioEnviado=1`);
+  res.redirect(`/pedidos/${req.params.id}?aviso=recordatorio_enviado`);
 }));
 
 // ---------- Marcar "en ruta" y avisar al cliente (un clic, envio real) ----------
 router.post('/pedidos/:id/en-ruta/enviar', asyncHandler(async (req, res) => {
   const datos = await obtenerPedidoConProductos(req.params.id);
-  if (!datos) return res.status(404).send('Pedido no encontrado');
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
   if (!datos.pedido.fecha_entrega_acordada) {
-    return res.status(400).send('Falta fijar la fecha de entrega antes de marcar el pedido en ruta.');
-  }
-  if (!datos.pedido.correo) {
-    return res.redirect(`/pedidos/${req.params.id}?enRutaError=sin_correo`);
+    return paginaError(res, 400, 'Falta fijar la fecha de entrega antes de marcar el pedido en ruta.');
   }
 
-  const msg = mensajes.mensajeEnRuta(datos.pedido);
-  let resultado;
-  try {
-    resultado = await enviarCorreo({ to: datos.pedido.correo, subject: msg.asunto, body: msg.cuerpo });
-  } catch (err) {
-    console.error('No se pudo enviar el aviso de en ruta:', err.message);
-    return res.redirect(`/pedidos/${req.params.id}?enRutaError=envio_fallido`);
-  }
+  const resultado = await enviarCorreoManual(datos.pedido, mensajes.mensajeEnRuta(datos.pedido));
+  if (resultado !== 'enviado') return res.redirect(`/pedidos/${req.params.id}?aviso=${resultado}`);
 
-  if (!resultado.enviado) {
-    return res.redirect(`/pedidos/${req.params.id}?enRutaError=no_configurado`);
+  await db.run('UPDATE pedidos SET fecha_en_ruta = ? WHERE id = ?', [new Date().toISOString(), req.params.id]);
+  res.redirect(`/pedidos/${req.params.id}?aviso=en_ruta_enviado`);
+}));
+
+// ---------- Marcar "en ruta" sin enviar correo (cliente sin correo, o avisado por WhatsApp) ----------
+router.post('/pedidos/:id/en-ruta/marcar', asyncHandler(async (req, res) => {
+  const pedido = await db.queryOne('SELECT fecha_entrega_acordada FROM pedidos WHERE id = ?', [req.params.id]);
+  if (!pedido) return paginaError(res, 404, 'Pedido no encontrado');
+  if (!pedido.fecha_entrega_acordada) {
+    return paginaError(res, 400, 'Falta fijar la fecha de entrega antes de marcar el pedido en ruta.');
   }
 
   await db.run('UPDATE pedidos SET fecha_en_ruta = ? WHERE id = ?', [new Date().toISOString(), req.params.id]);
-  res.redirect(`/pedidos/${req.params.id}?enRutaEnviado=1`);
+  res.redirect(`/pedidos/${req.params.id}?aviso=en_ruta`);
 }));
 
 // ---------- Fotos: subir, ver, eliminar ----------
 router.post('/pedidos/:id/fotos', subirFoto.array('fotos', 10), verificarCsrf, asyncHandler(async (req, res) => {
   const pedido = await db.queryOne('SELECT id, archivado FROM pedidos WHERE id = ?', [req.params.id]);
-  if (!pedido) return res.status(404).send('Pedido no encontrado');
+  if (!pedido) return paginaError(res, 404, 'Pedido no encontrado');
 
   const archivos = req.files || [];
   const validos = await Promise.all(archivos.map((file) => esImagenValida(file.buffer)));
   if (validos.includes(false)) {
     console.warn(`[seguridad] Archivo que no es imagen rechazado en pedido ${req.params.id} desde ${req.ip}`);
-    return res.status(400).send('Uno de los archivos no es una imagen valida. No se subio nada.');
+    return paginaError(res, 400, 'Uno de los archivos no es una imagen valida. No se subio nada.');
   }
 
   // Todas las fotos suben a la vez (no una tras otra) y se registran en un solo viaje.
@@ -482,14 +550,14 @@ router.get('/pedidos/:id/fotos/:fotoId/archivo', asyncHandler(async (req, res) =
     'SELECT * FROM fotos WHERE id = ? AND pedido_id = ?',
     [req.params.fotoId, req.params.id]
   );
-  if (!foto) return res.status(404).send('Foto no encontrada');
+  if (!foto) return paginaError(res, 404, 'Foto no encontrada');
   if (foto.url) return res.redirect(foto.url);
   res.sendFile(rutaUploadLocal(foto.nombre_archivo));
 }));
 
 router.post('/pedidos/:id/fotos/:fotoId/eliminar', asyncHandler(async (req, res) => {
   const pedido = await db.queryOne('SELECT id, archivado FROM pedidos WHERE id = ?', [req.params.id]);
-  if (!pedido) return res.status(404).send('Pedido no encontrado');
+  if (!pedido) return paginaError(res, 404, 'Pedido no encontrado');
 
   const foto = await db.queryOne(
     'SELECT * FROM fotos WHERE id = ? AND pedido_id = ?',
@@ -512,9 +580,9 @@ router.post('/pedidos/:id/fotos/:fotoId/eliminar', asyncHandler(async (req, res)
 // ---------- Marcar como entregado (archiva el pedido) ----------
 router.post('/pedidos/:id/entregar', asyncHandler(async (req, res) => {
   const datos = await obtenerPedidoConProductos(req.params.id);
-  if (!datos) return res.status(404).send('Pedido no encontrado');
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
   if (!datos.pedido.fecha_fabricacion_finalizada) {
-    return res.status(400).send('Todos los productos deben estar finalizados antes de marcar como entregado.');
+    return paginaError(res, 400, 'Todos los productos deben estar finalizados antes de marcar como entregado.');
   }
 
   const fechaEntregado = new Date().toISOString();

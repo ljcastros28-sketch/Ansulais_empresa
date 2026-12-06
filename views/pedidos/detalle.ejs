@@ -6,166 +6,197 @@
 </head>
 <body>
   <%- include('../partials/header') %>
+  <% const listos = productos.filter((p) => p.estado === 'finalizado').length;
+     const clienteAvisado = Boolean(pedido.fecha_aviso_listo_enviado || pedido.fecha_entrega_acordada);
+     const fechaAcordada = pedido.fecha_entrega_acordada;
+  %>
 
-  <main class="contenedor-detalle">
-    <a href="/pedidos" class="volver">&larr; Pedidos</a>
+  <main class="contenedor-detalle" id="contenido">
+    <a href="/pedidos" class="volver">&larr; Volver a pedidos</a>
+
+    <% if (aviso) { %>
+      <p class="<%= aviso.tipo === 'error' ? 'error' : 'aviso-ok' %>" role="<%= aviso.tipo === 'error' ? 'alert' : 'status' %>"><%= aviso.texto %></p>
+    <% } %>
 
     <div class="detalle-layout">
     <div class="detalle-principal">
 
-    <div class="tarjeta-top" style="margin-bottom:6px;">
-      <h1 style="margin:0;"><%= pedido.nombre %></h1>
+    <div class="tarjeta-top">
+      <h1><%= pedido.nombre %></h1>
       <span class="badge badge-estado-<%= mensajes.claveEstadoPedido(pedido) %>"><%= mensajes.etiquetaEstadoPedido(pedido) %></span>
     </div>
 
-    <section class="tarjeta-info-cliente">
-      <p><strong>Cedula:</strong> <%= pedido.cedula %></p>
-      <p><strong>Direccion:</strong> <%= pedido.direccion || '—' %></p>
-      <p><strong>Correo:</strong> <%= pedido.correo || '—' %></p>
-      <p><strong>Telefono:</strong> <%= pedido.telefono %></p>
-      <p><strong>Fecha del pedido:</strong> <%= mensajes.formatoFecha(pedido.fecha_creacion) %></p>
-      <% if (!pedido.venta_inmediata) { %>
+    <section class="tarjeta-info-cliente" aria-label="Datos del pedido">
+      <p><strong>Pedido N.°:</strong> <%= pedido.id %></p>
+      <p><strong>Teléfono:</strong> <%= pedido.telefono %></p>
+      <p><strong>Dirección:</strong> <%= pedido.direccion || '—' %></p>
+      <% if (fechaAcordada) { %>
+        <p><strong>Entrega acordada:</strong> <%= mensajes.formatoFecha(fechaAcordada) %></p>
+      <% } else { %>
         <p><strong>Entrega aproximada:</strong> <%= mensajes.formatoFecha(pedido.fecha_entrega_aproximada) || 'Sin definir' %></p>
       <% } %>
-      <p><strong>Metodo de pago:</strong> <%= mensajes.etiquetaMetodoPago(pedido.metodo_pago) %></p>
-      <p><strong>Anticipo:</strong> <%= mensajes.formatoMoneda(pedido.anticipo) %></p>
-      <p><strong>Saldo pendiente (contraentrega):</strong> <%= mensajes.formatoMoneda(total - pedido.anticipo) %></p>
+      <p><strong>Total:</strong> <%= mensajes.formatoMoneda(total) %></p>
+      <p><strong>Falta por pagar:</strong> <%= mensajes.formatoMoneda(total - pedido.anticipo) %></p>
       <%- include('../partials/contacto-cliente') %>
+      <details class="mensaje-generado">
+        <summary>Ver más datos</summary>
+        <p><strong>Cédula:</strong> <%= pedido.cedula %></p>
+        <p><strong>Correo:</strong> <%= pedido.correo || '—' %></p>
+        <p><strong>Fecha del pedido:</strong> <%= mensajes.formatoFecha(pedido.fecha_creacion) %></p>
+        <p><strong>Método de pago:</strong> <%= mensajes.etiquetaMetodoPago(pedido.metodo_pago) %></p>
+        <p><strong>Anticipo:</strong> <%= mensajes.formatoMoneda(pedido.anticipo) %></p>
+      </details>
     </section>
 
-    <% if (!pedido.venta_inmediata) { %>
-      <a href="/pedidos/<%= pedido.id %>/tiquete" class="btn btn-secundario" download>Descargar tiquete para el taller</a>
-    <% } %>
+    <!-- ---------- Paso 1: fabricacion ---------- -->
+    <section class="paso <%= todosFinalizados ? 'paso-hecho' : 'paso-actual' %>" id="fabricacion">
+      <div class="paso-titulo">
+        <span class="paso-numero" aria-hidden="true"><%= todosFinalizados ? '✓' : '1' %></span>
+        <h2>Fabricación</h2>
+        <span class="paso-estado"><%= listos %> de <%= productos.length %> listo<%= productos.length === 1 ? '' : 's' %></span>
+      </div>
+      <p class="ayuda">Marca cada producto cuando esté listo. Esto no le envía nada al cliente.</p>
 
-    <!-- ---------- Confirmacion de pedido (correo automatico al crear) ---------- -->
-    <% const msgConfirmacion = mensajes.mensajeConfirmacionPedido(pedido, productos); %>
-    <details class="mensaje-generado bloque-entrega" <%= mostrarConfirmacion ? 'open' : '' %>>
-      <summary><%= pedido.correo_confirmacion_enviado ? 'Correo de confirmacion enviado al cliente al crear el pedido' : 'Correo de confirmacion (no se envio al cliente)' %></summary>
-      <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msgConfirmacion.asunto %></p>
-      <textarea readonly class="mensaje-texto mensaje-texto-grande"><%= msgConfirmacion.cuerpo %></textarea>
-    </details>
-
-    <h2>Productos</h2>
-    <div class="lista-productos-detalle">
-      <% productos.forEach(function(producto) { %>
-        <div class="producto-item">
-          <div class="producto-item-top">
-            <div>
-              <strong><%= producto.descripcion %></strong>
-              <span class="producto-meta">x<%= producto.cantidad %> · <%= mensajes.formatoMoneda(producto.cantidad * producto.costo_unitario) %></span>
+      <div class="lista-productos-detalle">
+        <% productos.forEach(function(producto) {
+             const listo = producto.estado === 'finalizado';
+             const textoBoton = listo ? 'Devolver a fabricación' : 'Marcar como listo';
+        %>
+          <div class="producto-item">
+            <div class="producto-item-top">
+              <div>
+                <strong><%= producto.descripcion %></strong>
+                <span class="producto-meta">Cantidad: <%= producto.cantidad %> · <%= mensajes.formatoMoneda(producto.cantidad * producto.costo_unitario) %></span>
+              </div>
+              <span class="badge <%= listo ? 'badge-ok' : 'badge-pendiente' %>"><%= listo ? '✓ Listo' : 'En fabricación' %></span>
             </div>
-            <span class="badge <%= producto.estado === 'finalizado' ? 'badge-ok' : 'badge-pendiente' %>">
-              <%= producto.estado === 'finalizado' ? 'Finalizado' : 'En fabricacion' %>
-            </span>
+
+            <form action="/pedidos/<%= pedido.id %>/productos/<%= producto.id %>/estado" method="POST" class="producto-item-accion">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="estado" value="<%= listo ? 'en_fabricacion' : 'finalizado' %>">
+              <button type="submit" class="btn <%= listo ? 'btn-secundario' : 'btn-primary' %> btn-pequeno" aria-label="<%= textoBoton %>: <%= producto.descripcion %>"><%= textoBoton %></button>
+            </form>
           </div>
+        <% }); %>
+      </div>
 
-          <form action="/pedidos/<%= pedido.id %>/productos/<%= producto.id %>/estado" method="POST" class="producto-item-accion">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <% if (producto.estado === 'en_fabricacion') { %>
-              <input type="hidden" name="estado" value="finalizado">
-              <button type="submit" class="btn btn-primary btn-pequeno">Marcar finalizado</button>
-            <% } else { %>
-              <input type="hidden" name="estado" value="en_fabricacion">
-              <button type="submit" class="btn btn-texto btn-pequeno">Revertir a en fabricacion</button>
-            <% } %>
-          </form>
+      <% if (!pedido.venta_inmediata) { %>
+        <a href="/pedidos/<%= pedido.id %>/tiquete" class="btn btn-secundario btn-tiquete" download>Descargar tiquete para el taller</a>
+      <% } %>
+    </section>
 
-        </div>
-      <% }); %>
-    </div>
+    <!-- ---------- Paso 2: avisar al cliente (nunca automatico) ---------- -->
+    <section class="paso <%= !todosFinalizados ? 'paso-espera' : clienteAvisado ? 'paso-hecho' : 'paso-actual' %>" id="avisar">
+      <div class="paso-titulo">
+        <span class="paso-numero" aria-hidden="true"><%= todosFinalizados && clienteAvisado ? '✓' : '2' %></span>
+        <h2>Avisar al cliente</h2>
+      </div>
+      <% if (!todosFinalizados) { %>
+        <p class="ayuda">Cuando todos los productos estén listos, aquí aparecerá la opción de enviarle el correo al cliente.</p>
+      <% } else { %>
+        <p>Todos los productos están listos. El correo solo se envía si tocas el botón.</p>
+        <%- include('../partials/correo-manual', {
+          id: 'listo',
+          msg: mensajes.mensajeTodosFinalizados(pedido),
+          accion: `/pedidos/${pedido.id}/aviso-listo/enviar`,
+          textoBoton: 'Enviar correo "pedido listo"',
+          enviado: pedido.fecha_aviso_listo_enviado ? `Enviado el ${mensajes.formatoFecha(pedido.fecha_aviso_listo_enviado)}` : null,
+        }) %>
+        <p class="ayuda">También puedes llamar o escribir por WhatsApp:</p>
+        <%- include('../partials/contacto-cliente') %>
+      <% } %>
+    </section>
 
-    <% if (todosFinalizados) {
-         const msgTodos = mensajes.mensajeTodosFinalizados(pedido);
-    %>
-      <details class="mensaje-generado bloque-entrega" <%= mostrarTodosFinalizados ? 'open' : '' %>>
-        <summary>Correo automatico enviado: "coordinemos la entrega"</summary>
-        <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msgTodos.asunto %></p>
-        <textarea readonly class="mensaje-texto"><%= msgTodos.cuerpo %></textarea>
-      </details>
-    <% } %>
-
-    <div class="total-box">
-      <span>Total del pedido</span>
-      <strong><%= mensajes.formatoMoneda(total) %></strong>
-    </div>
-
-    <% if (todosFinalizados) { %>
-      <section class="bloque-entrega">
+    <!-- ---------- Paso 3: entrega ---------- -->
+    <section class="paso <%= todosFinalizados && clienteAvisado ? 'paso-actual' : 'paso-espera' %>" id="entrega">
+      <div class="paso-titulo">
+        <span class="paso-numero" aria-hidden="true">3</span>
         <h2>Entrega</h2>
-
-        <% if (!pedido.fecha_entrega_acordada) { %>
+      </div>
+      <% if (!todosFinalizados) { %>
+        <p class="ayuda">Se habilita cuando todos los productos estén listos.</p>
+      <% } else { %>
+        <% if (fechaAcordada) { %>
+          <p><strong>Fecha acordada:</strong> <%= mensajes.formatoFecha(fechaAcordada) %></p>
+        <% } %>
+        <details class="mensaje-generado" <%= fechaAcordada ? '' : 'open' %>>
+          <summary><%= fechaAcordada ? 'Cambiar la fecha' : 'Poner la fecha de entrega' %></summary>
           <form action="/pedidos/<%= pedido.id %>/fecha-entrega" method="POST" class="form-fecha">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <label for="fecha_entrega">Fecha de entrega acordada con el cliente</label>
-            <input type="date" id="fecha_entrega" name="fecha_entrega" required>
+            <label for="fecha_entrega">Fecha acordada con el cliente</label>
+            <input type="date" id="fecha_entrega" name="fecha_entrega" value="<%= fechaAcordada || '' %>" required>
             <button type="submit" class="btn btn-primary">Guardar fecha</button>
           </form>
-        <% } else {
-             const msgRecordatorio = mensajes.mensajeRecordatorioEntrega(pedido);
-        %>
-          <p><strong>Fecha acordada:</strong> <%= mensajes.formatoFecha(pedido.fecha_entrega_acordada) %></p>
+        </details>
 
-          <% if (recordatorioEnviado) { %>
-            <p class="mensaje-asunto" style="color:var(--success);">Recordatorio enviado.</p>
-          <% } else if (recordatorioError === 'sin_correo') { %>
-            <p class="error">Este pedido no tiene correo registrado, no se puede enviar el recordatorio.</p>
-          <% } else if (recordatorioError) { %>
-            <p class="error">No se pudo enviar el recordatorio. Revisa que el correo de la empresa este bien configurado.</p>
-          <% } %>
+        <% if (fechaAcordada) { %>
+          <div class="subpaso">
+            <h3>Un día antes: recordatorio</h3>
+            <%- include('../partials/correo-manual', {
+              id: 'recordatorio',
+              msg: mensajes.mensajeRecordatorioEntrega(pedido),
+              accion: `/pedidos/${pedido.id}/recordatorio/enviar`,
+              textoBoton: 'Enviar recordatorio',
+              enviado: pedido.fecha_recordatorio_enviado ? `Enviado el ${mensajes.formatoFecha(pedido.fecha_recordatorio_enviado)}` : null,
+            }) %>
+          </div>
 
-          <details class="mensaje-generado" <%= mostrarRecordatorio ? 'open' : '' %>>
-            <summary>Ver recordatorio (enviar un dia antes)</summary>
-            <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msgRecordatorio.asunto %></p>
-            <textarea readonly class="mensaje-texto"><%= msgRecordatorio.cuerpo %></textarea>
-            <% if (pedido.fecha_recordatorio_enviado) { %>
-              <p class="mensaje-asunto">Ultimo envio: <%= mensajes.formatoFecha(pedido.fecha_recordatorio_enviado) %></p>
-            <% } %>
-            <form action="/pedidos/<%= pedido.id %>/recordatorio/enviar" method="POST" data-texto-cargando="Enviando correo…" style="margin-top:8px;">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button type="submit" class="btn btn-primary btn-pequeno"><%= pedido.fecha_recordatorio_enviado ? 'Reenviar' : 'Enviar' %></button>
-            </form>
-          </details>
-
-          <% const msgEnRuta = mensajes.mensajeEnRuta(pedido); %>
-          <% if (enRutaEnviado) { %>
-            <p class="mensaje-asunto" style="color:var(--success);">Aviso de "en ruta" enviado.</p>
-          <% } else if (enRutaError === 'sin_correo') { %>
-            <p class="error">Este pedido no tiene correo registrado, no se puede enviar el aviso.</p>
-          <% } else if (enRutaError) { %>
-            <p class="error">No se pudo enviar el aviso. Revisa que el correo de la empresa este bien configurado.</p>
-          <% } %>
-
-          <details class="mensaje-generado" <%= enRutaEnviado ? 'open' : '' %>>
-            <summary>Ver aviso de "en ruta" (enviar cuando salga el camion)</summary>
-            <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msgEnRuta.asunto %></p>
-            <textarea readonly class="mensaje-texto"><%= msgEnRuta.cuerpo %></textarea>
+          <div class="subpaso">
+            <h3>Cuando salga el camión: en ruta</h3>
             <% if (pedido.fecha_en_ruta) { %>
-              <p class="mensaje-asunto">Ultimo envio: <%= mensajes.formatoFecha(pedido.fecha_en_ruta) %></p>
+              <p class="correo-estado correo-estado-ok">✓ En ruta desde el <%= mensajes.formatoFecha(pedido.fecha_en_ruta) %></p>
             <% } %>
-            <form action="/pedidos/<%= pedido.id %>/en-ruta/enviar" method="POST" data-texto-cargando="Enviando correo…" style="margin-top:8px;">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button type="submit" class="btn btn-primary btn-pequeno"><%= pedido.fecha_en_ruta ? 'Reenviar' : 'Enviar' %></button>
-            </form>
-          </details>
+            <div class="acciones-mensaje">
+              <% if (pedido.correo) { %>
+                <form action="/pedidos/<%= pedido.id %>/en-ruta/enviar" method="POST" data-texto-cargando="Enviando correo…" data-confirmar="¿Enviar el correo &quot;va en camino&quot; a <%= pedido.correo %>?">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn <%= pedido.fecha_en_ruta ? 'btn-secundario' : 'btn-primary' %>"><%= pedido.fecha_en_ruta ? 'Enviar correo "va en camino"' : 'Marcar en ruta y enviar correo' %></button>
+                </form>
+              <% } %>
+              <% if (!pedido.fecha_en_ruta) { %>
+                <form action="/pedidos/<%= pedido.id %>/en-ruta/marcar" method="POST">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-secundario">Marcar en ruta sin correo</button>
+                </form>
+              <% } %>
+            </div>
+            <% const msgEnRuta = mensajes.mensajeEnRuta(pedido); %>
+            <details class="mensaje-generado">
+              <summary>Ver el texto del correo</summary>
+              <p class="mensaje-asunto"><strong>Asunto:</strong> <%= msgEnRuta.asunto %></p>
+              <textarea readonly class="mensaje-texto mensaje-texto-grande" id="texto-en-ruta" aria-label="Texto del correo"><%= msgEnRuta.cuerpo %></textarea>
+              <div class="acciones-mensaje">
+                <button type="button" class="btn btn-secundario btn-pequeno" data-copiar="texto-en-ruta">Copiar texto</button>
+              </div>
+            </details>
+          </div>
         <% } %>
 
-        <form action="/pedidos/<%= pedido.id %>/entregar" method="POST" data-texto-cargando="Registrando entrega…" data-confirmar="¿Confirmar que el pedido fue entregado? Se movera al historial." style="margin-top:12px;">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button type="submit" class="btn btn-exito btn-full">Marcar como entregado</button>
-        </form>
-      </section>
-    <% } %>
+        <div class="subpaso">
+          <h3>Cuando el cliente lo reciba</h3>
+          <p class="ayuda">El pedido pasa al historial.<%= pedido.correo ? ` Se envía automáticamente el recibo a ${pedido.correo}.` : '' %></p>
+          <form action="/pedidos/<%= pedido.id %>/entregar" method="POST" data-texto-cargando="Registrando entrega…" data-confirmar="¿Confirmar que el pedido fue entregado? Pasará al historial<%= pedido.correo ? ' y se enviará el recibo a ' + pedido.correo : '' %>.">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-exito btn-full btn-grande">Marcar como entregado</button>
+          </form>
+        </div>
+      <% } %>
+    </section>
 
     <%- include('../partials/fotos') %>
 
-    <section class="zona-peligro">
-      <h2>Zona de peligro</h2>
-      <p>Elimina este pedido de forma permanente (datos, fotos y notas). Esta accion no se puede deshacer.</p>
-      <form action="/pedidos/<%= pedido.id %>/eliminar" method="POST" data-texto-cargando="Eliminando pedido…" data-confirmar="¿Eliminar este pedido para siempre? Se perderan sus datos, fotos y notas. Esta accion no se puede deshacer.">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <button type="submit" class="btn btn-peligro">Eliminar pedido</button>
-      </form>
-    </section>
+    <details class="bloque-entrega">
+      <summary>Correo de confirmación del pedido: <%= pedido.correo_confirmacion_enviado ? 'enviado' : 'no enviado' %></summary>
+      <%- include('../partials/correo-manual', {
+        id: 'confirmacion',
+        msg: mensajes.mensajeConfirmacionPedido(pedido, productos),
+        accion: `/pedidos/${pedido.id}/confirmacion/enviar`,
+        textoBoton: 'Enviar confirmación',
+        enviado: pedido.correo_confirmacion_enviado ? 'Enviado al cliente' : null,
+      }) %>
+    </details>
+
+    <%- include('../partials/eliminar-pedido') %>
 
     </div>
 

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <% var titulo = 'Aviso' %>
+  <%- include('partials/head') %>
+</head>
+<body class="pantalla-login">
+  <main class="login-box">
+    <h1>Algo no salió bien</h1>
+    <p role="alert"><%= mensaje %></p>
+    <div class="form">
+      <button type="button" class="btn btn-primary btn-full" data-volver>&larr; Volver atrás</button>
+      <a href="/pedidos" class="btn btn-secundario btn-full">Ir a Pedidos</a>
+    </div>
+  </main>
+
+  <%- include('partials/footer') %>
+</body>
+</html>

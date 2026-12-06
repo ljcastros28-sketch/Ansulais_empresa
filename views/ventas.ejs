@@ -7,11 +7,11 @@
 <body>
   <%- include('partials/header') %>
 
-  <main class="contenedor">
+  <main class="contenedor" id="contenido">
     <h1>Ventas</h1>
 
     <div class="total-box">
-      <span>Total vendido (historico)</span>
+      <span>Total vendido (histórico)</span>
       <strong><%= mensajes.formatoMoneda(totalGeneral) %></strong>
     </div>
     <p class="tarjeta-info" style="margin-top:-10px;"><%= totalPedidos %> pedido<%= totalPedidos === 1 ? '' : 's' %> en total</p>
@@ -23,9 +23,9 @@
     </div>
 
     <% if (grupos.length === 0) { %>
-      <p class="vacio">Todavia no hay pedidos registrados.</p>
+      <p class="vacio">Todavía no hay pedidos registrados.</p>
     <% } else { %>
-      <h2>Comparacion</h2>
+      <h2>Comparación</h2>
       <%- include('partials/grafico-ventas') %>
 
       <div class="lista-tarjetas">

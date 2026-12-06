@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../db/database');
 const mensajes = require('../utils/mensajes');
 const asyncHandler = require('../utils/asyncHandler');
+const paginaError = require('../utils/paginaError');
 const almacenFotos = require('../utils/almacenFotos');
 const { generarPdfHistorial } = require('../utils/pdfHistorial');
 
@@ -18,14 +19,14 @@ router.get('/historial', asyncHandler(async (req, res) => {
     ORDER BY p.fecha_entregado DESC
   `);
 
-  res.render('historial/lista', { pedidos });
+  res.render('historial/lista', { pedidos, mensajes });
 }));
 
 // IMPORTANTE: esta ruta va antes de "/historial/:id" para que "pdf" no se interprete como un id.
 router.get('/historial/pdf', asyncHandler(async (req, res) => {
   const mes = req.query.mes;
   if (!/^\d{4}-\d{2}$/.test(mes || '')) {
-    return res.status(400).send('Falta indicar el mes (formato AAAA-MM).');
+    return paginaError(res, 400, 'Falta indicar el mes (formato AAAA-MM).');
   }
 
   const pedidosBase = await db.query(
@@ -58,7 +59,7 @@ router.get('/historial/:id', asyncHandler(async (req, res) => {
     db.query('SELECT * FROM productos WHERE pedido_id = ? ORDER BY id', [req.params.id]),
     db.query('SELECT * FROM fotos WHERE pedido_id = ? ORDER BY fecha_subida DESC', [req.params.id]),
   ]);
-  if (!pedido) return res.status(404).send('Pedido no encontrado');
+  if (!pedido) return paginaError(res, 404, 'Pedido no encontrado');
 
   res.render('historial/detalle', {
     pedido,

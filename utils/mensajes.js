@@ -67,7 +67,7 @@ function etiquetaEstadoPedido(pedido) {
   if (pedido.estado === 'entregado') return 'Entregado';
   if (pedido.fecha_en_ruta) return 'En ruta';
   if (pedido.fecha_fabricacion_finalizada) return 'Listo para entrega';
-  return 'En fabricacion';
+  return 'En fabricación';
 }
 
 function claveEstadoPedido(pedido) {
@@ -88,7 +88,7 @@ function etiquetaMetodoPago(metodoPago) {
   return ETIQUETAS_METODO_PAGO[metodoPago] || metodoPago;
 }
 
-// 1. Correo automatico al crear el pedido
+// 1. Correo al crear el pedido (solo si se marca la casilla, o con el boton del detalle)
 function mensajeConfirmacionPedido(pedido, productos) {
   const total = calcularTotalPedido(productos);
   const anticipo = pedido.anticipo || 0;
@@ -112,7 +112,7 @@ function mensajeConfirmacionPedido(pedido, productos) {
   return { asunto, cuerpo };
 }
 
-// 2. Correo automatico cuando TODOS los productos del pedido quedan finalizados
+// 2. Correo cuando TODOS los productos del pedido quedan finalizados (envio manual)
 // (no se envia nada por producto individual: un solo aviso cuando todo esta listo).
 function mensajeTodosFinalizados(pedido) {
   const link = linkContactoTienda(`Hola, quiero coordinar la entrega de mi pedido N.° ${pedido.id}`);

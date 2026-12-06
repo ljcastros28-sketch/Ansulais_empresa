@@ -1,0 +1,14 @@
+<%# Filtra las tarjetas de la lista sin recargar la pagina (ver common.js).
+    Recibe: filtros [{clave, etiqueta, cantidad}] (puede ir vacio). %>
+<div class="buscador" id="buscador">
+  <label for="buscar">Buscar pedido</label>
+  <input type="search" id="buscar" placeholder="Nombre, cédula o teléfono" autocomplete="off">
+  <% if (filtros.length) { %>
+    <div class="filtros" role="group" aria-label="Filtrar por estado">
+      <% filtros.forEach(function(f, i) { %>
+        <button type="button" class="nav-item <%= i === 0 ? 'activo' : '' %>" data-filtro="<%= f.clave %>" aria-pressed="<%= i === 0 %>"><%= f.etiqueta %> (<%= f.cantidad %>)</button>
+      <% }); %>
+    </div>
+  <% } %>
+  <p class="sin-resultados" id="sin-resultados" role="status"></p>
+</div>
