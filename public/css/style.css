@@ -633,7 +633,7 @@ input:focus, textarea:focus, select:focus {
 
 .paso-actual .paso-numero { background: #fff; border-color: #fff; color: #000; }
 .paso-hecho .paso-numero { border-color: var(--success-bright); color: var(--success-bright); }
-.btn-tiquete { margin-top: 14px; }
+.btn-tiquete, .btn-editar { margin-top: 14px; }
 
 .subpaso { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 12px; }
 .subpaso h3 { margin: 0 0 6px; font-size: 1.05rem; }

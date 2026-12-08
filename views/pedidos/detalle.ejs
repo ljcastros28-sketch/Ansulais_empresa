@@ -44,6 +44,7 @@
         <p><strong>Método de pago:</strong> <%= mensajes.etiquetaMetodoPago(pedido.metodo_pago) %></p>
         <p><strong>Anticipo:</strong> <%= mensajes.formatoMoneda(pedido.anticipo) %></p>
       </details>
+      <a href="/pedidos/<%= pedido.id %>/editar" class="btn btn-secundario btn-editar">Editar pedido o datos del cliente</a>
     </section>
 
     <!-- ---------- Paso 1: fabricacion ---------- -->

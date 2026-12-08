@@ -11,6 +11,8 @@ const AVISOS = {
   recibo_enviado: { tipo: 'ok', texto: 'Recibo enviado al cliente.' },
   venta: { tipo: 'ok', texto: 'Venta registrada. No se envió ningún correo al cliente.' },
   venta_con_correo: { tipo: 'ok', texto: 'Venta registrada. El recibo se está enviando al cliente.' },
+  editado: { tipo: 'ok', texto: 'Cambios guardados. No se envió ningún correo al cliente.' },
+  editado_correo: { tipo: 'ok', texto: 'Cambios guardados. No se envió nada al correo nuevo: si quieres, envíalo con los botones de abajo.' },
   notas_guardadas: { tipo: 'ok', texto: 'Notas guardadas.' },
   sin_correo: { tipo: 'error', texto: 'Este cliente no tiene correo registrado. Puedes escribirle por WhatsApp.' },
   correo_fallido: { tipo: 'error', texto: 'No se pudo enviar el correo. Intenta de nuevo o escríbele al cliente por WhatsApp.' },

@@ -131,18 +131,18 @@ router.get('/pedidos', asyncHandler(async (req, res) => {
 
 // ---------- Formulario nuevo pedido ----------
 router.get('/pedidos/nuevo', (req, res) => {
-  res.render('pedidos/nuevo', { error: null, valores: null, productosPrevios: [], hoy: hoyEnTienda() });
+  res.render('pedidos/nuevo', { error: null, editando: null, valores: null, productosPrevios: [], hoy: hoyEnTienda() });
 });
 
-function renderNuevoConError(res, error, valores) {
-  // Los productos ya escritos se devuelven al formulario, para no tener que repetirlos.
-  const [cantidades, costos] = [valores.cantidad, valores.costo].map((v) => [].concat(v || []));
-  const productosPrevios = [].concat(valores.descripcion || []).map((desc, i) => ({
+// Los productos ya escritos se devuelven al formulario, para no tener que repetirlos.
+function productosEscritos(valores) {
+  const [ids, cantidades, costos] = [valores.producto_id, valores.cantidad, valores.costo].map((v) => [].concat(v || []));
+  return [].concat(valores.descripcion || []).map((desc, i) => ({
+    id: texto(ids[i], 20),
     descripcion: texto(desc, 500),
     cantidad: texto(cantidades[i], 10),
     costo: texto(costos[i], 20),
   }));
-  return res.render('pedidos/nuevo', { error, valores, productosPrevios, hoy: hoyEnTienda() });
 }
 
 const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia', 'addi'];
@@ -166,28 +166,29 @@ function dinero(valor) {
 const FECHA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
 const CORREO_VALIDO = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
-router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
-  const cedula = texto(req.body.cedula, 30);
-  const nombre = texto(req.body.nombre, 150);
-  const direccion = texto(req.body.direccion, 300);
-  const correo = texto(req.body.correo, 254);
-  const telefono = texto(req.body.telefono, 30);
-  const fechaAproximada = texto(req.body.fecha_entrega_aproximada, 10);
-  let { descripcion, cantidad, costo } = req.body;
-
-  descripcion = [].concat(descripcion || []);
-  cantidad = [].concat(cantidad || []);
-  costo = [].concat(costo || []);
+// Lee y valida el formulario de pedido (crear y editar). Devuelve { error } o { datos }.
+// fechaActual: al editar, la fecha que ya tenia el pedido (si no cambia, no se vuelve a validar).
+function leerFormularioPedido(body, { ventaInmediata, fechaActual = null }) {
+  const cedula = texto(body.cedula, 30);
+  const nombre = texto(body.nombre, 150);
+  const direccion = texto(body.direccion, 300);
+  const correo = texto(body.correo, 254);
+  const telefono = texto(body.telefono, 30);
+  const fechaAproximada = texto(body.fecha_entrega_aproximada, 10);
+  const ids = [].concat(body.producto_id || []);
+  const cantidad = [].concat(body.cantidad || []);
+  const costo = [].concat(body.costo || []);
 
   // Las filas totalmente vacias se ignoran; una fila a medias es un error (si se
   // descartara en silencio, el pedido quedaria guardado sin ese producto).
-  const productos = descripcion
+  const productos = [].concat(body.descripcion || [])
     .map((desc, i) => ({
+      id: Number(texto(ids[i], 20)) || null,
       descripcion: texto(desc, 500),
       cantidad: parseInt(cantidad[i], 10),
       costo_unitario: dinero(costo[i]),
     }))
-    .filter((p) => p.descripcion || Number.isFinite(p.costo_unitario));
+    .filter((p) => p.id || p.descripcion || Number.isFinite(p.costo_unitario));
 
   const hayProductoInvalido = productos.some(
     (p) =>
@@ -196,43 +197,65 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
       !(Number.isFinite(p.costo_unitario) && p.costo_unitario <= 1e10)
   );
 
-  const metodoPago = METODOS_PAGO.includes(req.body.metodo_pago) ? req.body.metodo_pago : 'efectivo';
-  const ventaInmediata = req.body.venta_inmediata === '1';
-  const enviarCorreoCliente = req.body.enviar_correo === '1';
+  const metodoPago = METODOS_PAGO.includes(body.metodo_pago) ? body.metodo_pago : 'efectivo';
   const hoy = hoyEnTienda();
-  const fechaPedido = texto(req.body.fecha_pedido, 10) || hoy;
+  const fechaPedido = texto(body.fecha_pedido, 10) || fechaActual || hoy;
 
   if (!cedula || !nombre || !telefono) {
-    return renderNuevoConError(res, 'La cédula, el nombre y el teléfono son obligatorios.', req.body);
+    return { error: 'La cédula, el nombre y el teléfono son obligatorios.' };
   }
 
   if (correo && !CORREO_VALIDO.test(correo)) {
-    return renderNuevoConError(res, 'El correo no está bien escrito. Ejemplo: nombre@gmail.com', req.body);
+    return { error: 'El correo no está bien escrito. Ejemplo: nombre@gmail.com' };
   }
 
-  if (!FECHA_VALIDA.test(fechaPedido) || fechaPedido > hoy || fechaPedido < '2015-01-01') {
-    return renderNuevoConError(res, 'La fecha del pedido no es válida (no puede ser una fecha futura).', req.body);
+  if (fechaPedido !== fechaActual && (!FECHA_VALIDA.test(fechaPedido) || fechaPedido > hoy || fechaPedido < '2015-01-01')) {
+    return { error: 'La fecha del pedido no es válida (no puede ser una fecha futura).' };
   }
 
   if (fechaAproximada && !FECHA_VALIDA.test(fechaAproximada)) {
-    return renderNuevoConError(res, 'La fecha de entrega no es válida.', req.body);
+    return { error: 'La fecha de entrega no es válida.' };
   }
 
   if (productos.length > 200) {
-    return renderNuevoConError(res, 'Demasiados productos en un solo pedido.', req.body);
+    return { error: 'Demasiados productos en un solo pedido.' };
   }
 
   if (productos.length === 0 || hayProductoInvalido) {
-    return renderNuevoConError(res, 'Revisa los productos: cada uno necesita descripción, cantidad y precio.', req.body);
+    return { error: 'Revisa los productos: cada uno necesita descripción, cantidad y precio.' };
   }
 
-  const anticipoIngresado = texto(req.body.anticipo, 20) ? dinero(req.body.anticipo) : 0;
-  if (!ventaInmediata && !Number.isFinite(anticipoIngresado)) {
-    return renderNuevoConError(res, 'El anticipo no es un valor válido.', req.body);
+  const anticipo = texto(body.anticipo, 20) ? dinero(body.anticipo) : 0;
+  if (!ventaInmediata && !Number.isFinite(anticipo)) {
+    return { error: 'El anticipo no es un valor válido.' };
   }
 
-  const totalPedido = productos.reduce((suma, p) => suma + p.cantidad * p.costo_unitario, 0);
-  const anticipo = ventaInmediata ? totalPedido : Math.min(Math.max(anticipoIngresado, 0), totalPedido);
+  const total = productos.reduce((suma, p) => suma + p.cantidad * p.costo_unitario, 0);
+
+  return {
+    datos: {
+      cedula, nombre, direccion, correo, telefono, metodoPago, fechaPedido, productos, total,
+      fechaAproximada: ventaInmediata ? null : (fechaAproximada || null),
+      // En una venta inmediata el cliente paga todo de una vez.
+      anticipo: ventaInmediata ? total : anticipo,
+    },
+  };
+}
+
+router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
+  const ventaInmediata = req.body.venta_inmediata === '1';
+  const enviarCorreoCliente = req.body.enviar_correo === '1';
+  const hoy = hoyEnTienda();
+
+  const { error, datos } = leerFormularioPedido(req.body, { ventaInmediata });
+  if (error) {
+    return res.render('pedidos/nuevo', {
+      error, editando: null, valores: req.body, productosPrevios: productosEscritos(req.body), hoy,
+    });
+  }
+
+  const { cedula, nombre, direccion, correo, telefono, metodoPago, fechaPedido, fechaAproximada, productos } = datos;
+  const anticipo = Math.min(datos.anticipo, datos.total);
 
   // Pedido de hoy: se guarda la hora exacta, como siempre. Pedido de dias atras: se guarda
   // ese dia a mediodia (asi queda en el dia correcto en listas, ventas y PDF).
@@ -250,7 +273,7 @@ router.post('/pedidos/nuevo', asyncHandler(async (req, res) => {
       telefono,
       anticipo,
       metodoPago,
-      ventaInmediata ? null : (fechaAproximada || null),
+      fechaAproximada,
       ventaInmediata ? 1 : 0,
       fechaCreacion,
     ]
@@ -332,6 +355,134 @@ router.get('/pedidos/:id', asyncHandler(async (req, res) => {
     mensajes,
     aviso: obtenerAviso(req.query.aviso),
   });
+}));
+
+// ---------- Editar un pedido ya creado (activo o del historial). Nunca envia correos ----------
+function renderEditar(res, pedido, { error = null, valores, productosPrevios, idsProductos }) {
+  const hoy = hoyEnTienda();
+  const fechaActual = pedido.fecha_creacion.slice(0, 10);
+  return res.render('pedidos/nuevo', {
+    error,
+    editando: pedido,
+    valores,
+    productosPrevios,
+    idsProductos,
+    // La fecha guardada puede ir un dia adelante de la tienda (se guarda en hora UTC).
+    hoy: fechaActual > hoy ? fechaActual : hoy,
+  });
+}
+
+const listaIds = (productos) => productos.map((p) => p.id).join(',');
+
+router.get('/pedidos/:id/editar', asyncHandler(async (req, res) => {
+  const datos = await obtenerPedidoConProductos(req.params.id);
+  if (!datos) return paginaError(res, 404, 'Pedido no encontrado');
+  const { pedido, productos } = datos;
+
+  return renderEditar(res, pedido, {
+    valores: {
+      ...pedido,
+      fecha_pedido: pedido.fecha_creacion.slice(0, 10),
+      anticipo: String(Math.round(pedido.anticipo)),
+    },
+    productosPrevios: productos.map((p) => ({
+      id: String(p.id),
+      descripcion: p.descripcion,
+      cantidad: String(p.cantidad),
+      costo: String(Math.round(p.costo_unitario)),
+    })),
+    idsProductos: listaIds(productos),
+  });
+}));
+
+router.post('/pedidos/:id/editar', asyncHandler(async (req, res) => {
+  const actual = await obtenerPedidoConProductos(req.params.id);
+  if (!actual) return paginaError(res, 404, 'Pedido no encontrado');
+  const { pedido } = actual;
+
+  const fechaActual = pedido.fecha_creacion.slice(0, 10);
+  const ventaInmediata = Boolean(pedido.venta_inmediata);
+  const idsProductos = texto(req.body.ids_productos, 4000);
+
+  // Si los productos cambiaron desde que se abrio el formulario (otra persona edito, o se
+  // guardo dos veces con "atras"), guardar borraria o duplicaria productos.
+  const idsGuardados = new Set(actual.productos.map((p) => p.id));
+  const enviados = [].concat(req.body.producto_id || []).map((id) => Number(texto(id, 20))).filter(Boolean);
+  if (idsProductos !== listaIds(actual.productos) || enviados.some((id) => !idsGuardados.has(id))) {
+    return paginaError(res, 409, 'Este pedido cambió mientras lo editabas. No se guardó nada: ábrelo otra vez y repite el cambio.');
+  }
+
+  const conError = (error) => renderEditar(res, pedido, {
+    error, valores: req.body, productosPrevios: productosEscritos(req.body), idsProductos,
+  });
+
+  const { error, datos } = leerFormularioPedido(req.body, { ventaInmediata, fechaActual });
+  if (error) return conError(error);
+  // Al editar no se recorta el anticipo en silencio: es plata que ya se recibio.
+  if (datos.anticipo > datos.total) {
+    return conError('El anticipo es mayor que el total del pedido. Revisa los precios o el anticipo.');
+  }
+
+  const id = pedido.id;
+  const ahora = new Date().toISOString();
+  const cambioFecha = datos.fechaPedido !== fechaActual;
+  const cambioCorreo = datos.correo.toLowerCase() !== (pedido.correo || '').toLowerCase();
+
+  const consultas = [[
+    `UPDATE pedidos SET cedula = ?, nombre = ?, direccion = ?, correo = ?, telefono = ?, anticipo = ?,
+       metodo_pago = ?, fecha_entrega_aproximada = ?, fecha_creacion = ? WHERE id = ?`,
+    [datos.cedula, datos.nombre, datos.direccion, datos.correo, datos.telefono, datos.anticipo,
+      datos.metodoPago, datos.fechaAproximada, cambioFecha ? `${datos.fechaPedido} 12:00:00` : pedido.fecha_creacion, id],
+  ]];
+
+  // Una venta inmediata se entrega el mismo dia en que se hace.
+  if (cambioFecha && ventaInmediata) {
+    const entregado = `${datos.fechaPedido}T12:00:00.000Z`;
+    consultas.push(['UPDATE pedidos SET fecha_entregado = ?, fecha_fabricacion_finalizada = ? WHERE id = ?', [entregado, entregado, id]]);
+  }
+
+  // Lo enviado al correo anterior no le llego al nuevo: los botones vuelven a "no enviado".
+  if (cambioCorreo) {
+    consultas.push([
+      `UPDATE pedidos SET correo_confirmacion_enviado = 0, fecha_aviso_listo_enviado = NULL,
+         fecha_recordatorio_enviado = NULL, fecha_recibo_enviado = NULL WHERE id = ?`,
+      [id],
+    ]);
+  }
+
+  // Los productos que siguen conservan su estado (listo / en fabricacion).
+  const conservados = new Set(enviados);
+  for (const idGuardado of idsGuardados) {
+    if (!conservados.has(idGuardado)) consultas.push(['DELETE FROM productos WHERE id = ? AND pedido_id = ?', [idGuardado, id]]);
+  }
+  for (const p of datos.productos) {
+    if (p.id) {
+      consultas.push([
+        'UPDATE productos SET descripcion = ?, cantidad = ?, costo_unitario = ? WHERE id = ? AND pedido_id = ?',
+        [p.descripcion, p.cantidad, p.costo_unitario, p.id, id],
+      ]);
+    } else {
+      // En un pedido ya entregado, un producto que faltaba anotar tambien se entrego.
+      consultas.push([
+        'INSERT INTO productos (pedido_id, descripcion, cantidad, costo_unitario, estado, fecha_finalizado) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, p.descripcion, p.cantidad, p.costo_unitario,
+          pedido.archivado ? 'finalizado' : 'en_fabricacion', pedido.archivado ? pedido.fecha_entregado : null],
+      ]);
+    }
+  }
+
+  // Agregar o quitar productos puede cambiar si el pedido completo esta listo.
+  consultas.push([
+    `UPDATE pedidos SET fecha_fabricacion_finalizada = CASE
+       WHEN EXISTS (SELECT 1 FROM productos WHERE pedido_id = ? AND estado <> 'finalizado') THEN NULL
+       ELSE COALESCE(fecha_fabricacion_finalizada, ?) END
+     WHERE id = ? AND archivado = 0`,
+    [id, ahora, id],
+  ]);
+
+  await db.lote(consultas);
+  const aviso = cambioCorreo && datos.correo ? 'editado_correo' : 'editado';
+  res.redirect(`/${pedido.archivado ? 'historial' : 'pedidos'}/${id}?aviso=${aviso}`);
 }));
 
 // ---------- Enviar la confirmacion despues de creado el pedido (si no se marco la casilla) ----------

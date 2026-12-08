@@ -1,26 +1,39 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <% var titulo = 'Nuevo pedido' %>
+  <% var titulo = editando ? 'Editar pedido' : 'Nuevo pedido' %>
   <%- include('../partials/head') %>
 </head>
 <body>
   <%- include('../partials/header') %>
 
   <main class="contenedor contenedor-angosto" id="contenido">
-    <h1>Nuevo pedido</h1>
+    <% const urlDetalle = editando ? `/${editando.archivado ? 'historial' : 'pedidos'}/${editando.id}` : null; %>
+    <% if (editando) { %>
+      <a href="<%= urlDetalle %>" class="volver">&larr; Volver sin guardar</a>
+      <h1>Editar pedido N.° <%= editando.id %></h1>
+      <p class="ayuda">Corrige lo que necesites y toca "Guardar cambios". No se envía ningún correo al cliente.</p>
+    <% } else { %>
+      <h1>Nuevo pedido</h1>
+    <% } %>
     <p class="ayuda">Los campos con * son obligatorios.</p>
 
     <% if (error) { %>
       <p class="error" role="alert"><%= error %></p>
     <% } %>
 
-    <form action="/pedidos/nuevo" method="POST" data-texto-cargando="Guardando pedido…" class="form" id="form-pedido">
+    <form action="<%= editando ? `/pedidos/${editando.id}/editar` : '/pedidos/nuevo' %>" method="POST" data-texto-cargando="<%= editando ? 'Guardando cambios…' : 'Guardando pedido…' %>" class="form" id="form-pedido">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if (editando) { %>
+        <input type="hidden" name="ids_productos" value="<%= idsProductos %>">
+        <%# No se puede cambiar al editar: solo le dice al formulario que campos mostrar. %>
+        <input type="checkbox" id="venta_inmediata" hidden disabled <%= editando.venta_inmediata ? 'checked' : '' %>>
+      <% } else { %>
       <label class="casilla">
         <input type="checkbox" id="venta_inmediata" name="venta_inmediata" value="1" <%= valores && valores.venta_inmediata ? 'checked' : '' %>>
         <span>Venta inmediata <span class="ayuda-inline">(el cliente se lleva el pedido en el momento)</span></span>
       </label>
+      <% } %>
 
       <h2>1. Cliente</h2>
       <div class="grid-2">
@@ -47,6 +60,9 @@
       </div>
 
       <h2>2. Productos</h2>
+      <% if (editando && !editando.archivado) { %>
+        <p class="ayuda">Los productos que ya estaban listos siguen listos. Si agregas uno nuevo, entra en fabricación.</p>
+      <% } %>
       <div id="lista-productos" data-productos="<%= JSON.stringify(productosPrevios) %>"></div>
       <button type="button" id="btn-agregar-producto" class="btn btn-secundario">+ Agregar otro producto</button>
 
@@ -55,7 +71,7 @@
         <div>
           <label for="fecha_pedido">Fecha del pedido *</label>
           <input type="date" id="fecha_pedido" name="fecha_pedido" required max="<%= hoy %>" aria-describedby="ayuda-fecha-pedido" value="<%= valores && valores.fecha_pedido ? valores.fecha_pedido : hoy %>">
-          <p class="ayuda" id="ayuda-fecha-pedido">Cámbiala solo si el pedido se hizo días atrás.</p>
+          <p class="ayuda" id="ayuda-fecha-pedido"><%= editando ? 'Cámbiala solo si quedó mal.' : 'Cámbiala solo si el pedido se hizo días atrás.' %></p>
         </div>
         <div id="campo-fecha-entrega">
           <label for="fecha_entrega_aproximada">Entrega aproximada</label>
@@ -92,19 +108,22 @@
         <strong id="saldo-pendiente">$0</strong>
       </div>
 
+      <% if (!editando) { %>
       <h2>5. Correo al cliente</h2>
       <label class="casilla" id="campo-enviar-correo">
         <input type="checkbox" id="enviar_correo" name="enviar_correo" value="1" aria-describedby="ayuda-enviar-correo" <%= valores && valores.enviar_correo ? 'checked' : '' %>>
         <span id="texto-enviar-correo">Enviar al cliente el correo de confirmación del pedido</span>
       </label>
       <p class="ayuda" id="ayuda-enviar-correo"></p>
+      <% } %>
 
-      <button type="submit" class="btn btn-primary btn-full btn-grande" id="btn-guardar-pedido">Guardar pedido</button>
+      <button type="submit" class="btn btn-primary btn-full btn-grande" id="btn-guardar-pedido"><%= editando ? 'Guardar cambios' : 'Guardar pedido' %></button>
     </form>
   </main>
 
   <template id="plantilla-producto">
     <div class="fila-producto" role="group" aria-label="Producto">
+      <input type="hidden" name="producto_id" value="">
       <label class="campo-desc">Descripción *
         <input type="text" name="descripcion" placeholder="Ej: Sofá en L gris" autocomplete="off" required>
       </label>

@@ -27,6 +27,7 @@
       <p><strong>Método de pago:</strong> <%= mensajes.etiquetaMetodoPago(pedido.metodo_pago) %></p>
       <p><strong>Anticipo:</strong> <%= mensajes.formatoMoneda(pedido.anticipo) %></p>
       <p><strong>Pagado contraentrega:</strong> <%= mensajes.formatoMoneda(total - pedido.anticipo) %></p>
+      <a href="/pedidos/<%= pedido.id %>/editar" class="btn btn-secundario btn-editar">Editar pedido o datos del cliente</a>
     </section>
 
     <% if (!pedido.venta_inmediata) { %>

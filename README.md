@@ -62,6 +62,9 @@ Por defecto queda disponible en `http://localhost:3000`.
   inmediatas).
 - **Pedidos**: lista de pedidos activos. Al entrar a uno se ve cada producto con su
   estado (En fabricacion / Finalizado), notas internas, y una galeria de fotos.
+- **Editar pedido**: boton en el detalle (tambien en el historial) para corregir datos del
+  cliente, productos, fechas y pago. No envia correos. Si cambia el correo del cliente, los
+  correos ya enviados vuelven a aparecer como "no enviados".
 - Correos al cliente (solo si tiene correo registrado):
   1. Confirmacion: opcional, con la casilla al crear el pedido o despues con un boton.
   2. "Tu pedido esta listo": manual. El boton aparece solo cuando TODOS los productos

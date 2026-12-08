@@ -51,6 +51,7 @@
 
   // ---------- Casilla del correo: siempre visible; sin correo del cliente no se puede marcar ----------
   function actualizarOpcionCorreo() {
+    if (!enviarCorreoInput) return; // al editar no se envian correos
     const correo = correoInput.value.trim();
     enviarCorreoInput.disabled = !correo;
     if (!correo) enviarCorreoInput.checked = false;
@@ -66,6 +67,7 @@
     campoAnticipo.hidden = esInmediata;
     cajaSaldo.hidden = esInmediata;
     campoFechaEntrega.hidden = esInmediata;
+    if (!enviarCorreoInput) return; // al editar, el boton ya dice "Guardar cambios"
     btnGuardar.textContent = esInmediata ? 'Registrar venta' : 'Guardar pedido';
     textoEnviarCorreo.textContent = esInmediata
       ? 'Enviar al cliente el correo con el recibo de la venta'
@@ -86,6 +88,7 @@
   function agregarFila(datos) {
     const fila = plantilla.content.cloneNode(true).querySelector('.fila-producto');
     if (datos) {
+      fila.querySelector('[name="producto_id"]').value = datos.id;
       fila.querySelector('[name="descripcion"]').value = datos.descripcion;
       fila.querySelector('[name="cantidad"]').value = datos.cantidad;
       fila.querySelector('[name="costo"]').value = conPuntos(soloDigitos(datos.costo));
@@ -111,10 +114,11 @@
 
   btnAgregar.addEventListener('click', () => agregarFila().querySelector('input').focus());
 
-  // Si el servidor devolvio el formulario con un error, se recuperan los productos escritos.
+  // Productos del pedido que se edita, o los ya escritos si el servidor devolvio un error.
   const previos = JSON.parse(lista.dataset.productos);
   if (previos.length) previos.forEach((p) => agregarFila(p));
   else agregarFila();
+  anticipoInput.value = conPuntos(soloDigitos(anticipoInput.value));
 
   refrescar();
   // Al volver con "atras" el navegador repone los campos despues de correr este script.
